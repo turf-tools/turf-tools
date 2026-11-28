@@ -6,7 +6,7 @@ Below we document the currently supported importer formats. We plan to expand th
 
 ## Formats
 
-### New York State Voter File (`ny_voter_file`)
+### New York Voter File (`ny_voter_file`)
 
 The NYSVOTER statewide export, laid out per the state's "Data File Layout for voter list exports from NYSVOTER". It includes 47 fields, with a list and order specified in `ny_voter_file/decode.py`. Accepted formats are:
 

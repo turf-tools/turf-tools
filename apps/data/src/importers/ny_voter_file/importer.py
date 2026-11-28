@@ -65,7 +65,7 @@ class NyVoterFileImporter:
     """Curated importer for the New York statewide voter file. Implements `Importer`."""
 
     name = "ny_voter_file"
-    LABEL = "New York State Voter File"
+    LABEL = "New York Voter File"
     SOURCES = (
         SourceSpec(
             key="file",
