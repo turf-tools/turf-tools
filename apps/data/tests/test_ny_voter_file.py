@@ -1,4 +1,4 @@
-"""The NYS importer on its committed fake samples (`sample_data/`).
+"""The New York importer on its committed fake samples (`sample_data/`).
 
 Pins the raw decode's fidelity, the transform's canonical values for the edge-case
 people in the sample, the input shapes that have no committed sample of their own
@@ -15,15 +15,15 @@ from pathlib import Path
 import pytest
 
 from src.importers.base import SourceUnreadableError
-from src.importers.nys_voter_file import NysVoterFileImporter
-from src.importers.nys_voter_file.decode import COLUMNS, LAYOUT, NYS_LAYOUT, REQUIRED_COLUMNS, source_format
+from src.importers.ny_voter_file import NyVoterFileImporter
+from src.importers.ny_voter_file.decode import COLUMNS, LAYOUT, NY_LAYOUT, REQUIRED_COLUMNS, source_format
 from src.importers.tabular import csv_has_header
 from src.importers.validate import validated_persons
 from src.tables import table_fqn
 
-SAMPLE_DATA = Path(__file__).parent.parent / "src/importers/nys_voter_file/sample_data"
+SAMPLE_DATA = Path(__file__).parent.parent / "src/importers/ny_voter_file/sample_data"
 SAMPLE = SAMPLE_DATA / "file.txt"
-SCHEMA = "nys_voter_file_v1"
+SCHEMA = "ny_voter_file_v1"
 RAW = table_fqn(SCHEMA, "persons_raw")
 VALIDATED = table_fqn(SCHEMA, "persons_validated")
 
@@ -34,7 +34,7 @@ class _Progress:
 
 
 def _load(conn, source: Path | str) -> None:
-    NysVoterFileImporter().load({"file": str(source)}, SCHEMA, conn, _Progress())
+    NyVoterFileImporter().load({"file": str(source)}, SCHEMA, conn, _Progress())
 
 
 def _rows(conn, table: str, key: str) -> dict[str, dict]:
@@ -193,16 +193,16 @@ def test_latin1_csv_with_a_header_reads_like_utf8(conn, tmp_path) -> None:
 
 
 def test_csv_header_detection(tmp_path) -> None:
-    assert csv_has_header(str(SAMPLE_DATA / "file.csv"), NYS_LAYOUT)  # BOM + the layout's own spelling
+    assert csv_has_header(str(SAMPLE_DATA / "file.csv"), NY_LAYOUT)  # BOM + the layout's own spelling
 
     lowercase = tmp_path / "lowercase.csv"
     lowercase.write_text(",".join(field.lower() for field in LAYOUT) + "\n", encoding="utf-8")
-    assert csv_has_header(str(lowercase), NYS_LAYOUT)
+    assert csv_has_header(str(lowercase), NY_LAYOUT)
 
     # A voter whose surname happens to be a layout field name is still data.
     voter = tmp_path / "voter.csv"
     voter.write_bytes(SAMPLE.read_bytes().split(b"\r\n")[0].replace(b'"TESTER"', b'"WARD"', 1) + b"\r\n")
-    assert not csv_has_header(str(voter), NYS_LAYOUT)
+    assert not csv_has_header(str(voter), NY_LAYOUT)
 
 
 def test_source_format_reads_the_extension_off_the_url_path() -> None:

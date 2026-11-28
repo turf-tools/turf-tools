@@ -1,4 +1,4 @@
-"""Read an NYS statewide voter file (NYSVOTER export) into `persons_raw`.
+"""Read a New York statewide voter file (NYSVOTER export) into `persons_raw`.
 
 The state ships the roll as a fixed-layout, comma-delimited, fully-quoted ASCII
 text file with no header (`ALLNYVOTERS<YYYYMMDD>.txt`, ~5.8 GB, 47 fields per
@@ -15,7 +15,7 @@ record). `decode_raw_to_table` turns that layout into `persons_raw`, deliberatel
      includes them holds one per past county registration.
 
 A CSV-with-header or parquet whose columns carry the layout's field names
-(case-insensitive) is read against `NYS_LAYOUT` into the same `persons_raw`
+(case-insensitive) is read against `NY_LAYOUT` into the same `persons_raw`
 shape (`tabular.load_tabular_to_table`), purged records dropped the same way.
 
 Nothing else is touched: codes stay codes, dates stay YYYYMMDD strings, leading
@@ -132,7 +132,7 @@ REQUIRED_COLUMNS: frozenset[str] = frozenset(
 # padded back on read.
 ZERO_PADDED_WIDTHS: dict[str, int] = {"countycode": 2, "rzip5": 5, "rzip4": 4}
 
-NYS_LAYOUT = Layout(
+NY_LAYOUT = Layout(
     name="NYSVOTER layout",
     examples="LASTNAME, FIRSTNAME, … SBOEID",
     fields=LAYOUT,

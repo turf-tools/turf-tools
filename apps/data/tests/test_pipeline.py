@@ -1,6 +1,6 @@
 """Full-pipeline test.
 
-Runs the same chain the import job runs — `NysVoterFileImporter` → `tiger` →
+Runs the same chain the import job runs — `NyVoterFileImporter` → `tiger` →
 `osm` → `matching` → `geocode` → `assembly` → `aggregate` — against the
 full NYC voter fixture (`ny-voters-2026-03-08-nyc.parquet`, ~5.4M
 voters) in an isolated tempdir DuckLake.
@@ -32,7 +32,7 @@ from hamilton import driver
 import duckdb
 from src.dags import aggregate, assembly, geocode, matching, osm, tiger
 from src.import_progress import NullProgress
-from src.importers.nys_voter_file import NysVoterFileImporter
+from src.importers.ny_voter_file import NyVoterFileImporter
 
 VOTER_FILE = Path(__file__).resolve().parents[1] / "fixtures" / "ny-voters-2026-03-08-nyc.parquet"
 
@@ -87,7 +87,7 @@ def nyc_pipeline(tiger_cache_dir, osm_cache_dir):
         conn.execute(f"ATTACH 'ducklake:{tmpdir}/geo.ducklake' AS ducklake_geo (DATA_PATH '{tmpdir}/geo_data/')")
         conn.execute("USE ducklake")
 
-        persons_validated = NysVoterFileImporter().load({"file": str(VOTER_FILE)}, "default", conn, NullProgress())
+        persons_validated = NyVoterFileImporter().load({"file": str(VOTER_FILE)}, "default", conn, NullProgress())
         dr = (
             driver.Builder()
             .with_modules(

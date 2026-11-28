@@ -12,7 +12,7 @@ from __future__ import annotations
 import pytest
 
 from src.importers.base import InvalidImportSourcesError, SourceUnreadableError, is_readable_source, redact_source
-from src.importers.nys_voter_file import NysVoterFileImporter
+from src.importers.ny_voter_file import NyVoterFileImporter
 
 # A presigned URL and a credential-in-URI, the two shapes that make a raw source
 # string a secret.
@@ -34,7 +34,7 @@ class _Progress:
 def test_missing_local_source_fails_before_touching_the_catalog() -> None:
     # No connection needed: the up-front check runs before any schema work.
     with pytest.raises(SourceUnreadableError, match="Import source not found"):
-        NysVoterFileImporter().load({"file": "/nope/not-here.parquet"}, "irrelevant", None, _Progress())
+        NyVoterFileImporter().load({"file": "/nope/not-here.parquet"}, "irrelevant", None, _Progress())
 
 
 def test_unreadable_source_is_wrapped_rather_than_surfacing_driver_text(conn, tmp_path) -> None:
@@ -42,7 +42,7 @@ def test_unreadable_source_is_wrapped_rather_than_surfacing_driver_text(conn, tm
     not_parquet.write_text("this is not a parquet file", encoding="utf-8")
 
     with pytest.raises(SourceUnreadableError) as excinfo:
-        NysVoterFileImporter().load({"file": str(not_parquet)}, "nys_voter_file_v1", conn, _Progress())
+        NyVoterFileImporter().load({"file": str(not_parquet)}, "ny_voter_file_v1", conn, _Progress())
 
     message = str(excinfo.value)
     assert str(not_parquet) in message
@@ -76,7 +76,7 @@ def test_error_message_never_carries_the_raw_source(conn) -> None:
     # The message lands in `dataset_versions.error` and renders in the UI, so a
     # presigned source must not survive into it.
     with pytest.raises(SourceUnreadableError) as excinfo:
-        NysVoterFileImporter().load({"file": PRESIGNED}, "nys_voter_file_v1", conn, _Progress())
+        NyVoterFileImporter().load({"file": PRESIGNED}, "ny_voter_file_v1", conn, _Progress())
 
     message = str(excinfo.value)
     assert "X-Amz-Signature" not in message
@@ -86,12 +86,12 @@ def test_error_message_never_carries_the_raw_source(conn) -> None:
 
 def test_missing_required_source_is_rejected_before_anything_is_read() -> None:
     with pytest.raises(InvalidImportSourcesError, match="Missing Voter file"):
-        NysVoterFileImporter().load({"file": "  "}, "irrelevant", None, _Progress())
+        NyVoterFileImporter().load({"file": "  "}, "irrelevant", None, _Progress())
 
 
 def test_unknown_source_key_is_rejected() -> None:
     with pytest.raises(InvalidImportSourcesError, match="'history'"):
-        NysVoterFileImporter().load(
+        NyVoterFileImporter().load(
             {"file": "/nope/not-here.parquet", "history": "/nope/h.txt"}, "irrelevant", None, _Progress()
         )
 
@@ -108,4 +108,4 @@ def test_sources_are_http_links_or_local_paths() -> None:
 
 def test_s3_source_is_rejected_before_anything_is_read() -> None:
     with pytest.raises(InvalidImportSourcesError, match="Voter file must be an http:// or https:// link"):
-        NysVoterFileImporter().load({"file": "s3://bucket/voters.parquet"}, "irrelevant", None, _Progress())
+        NyVoterFileImporter().load({"file": "s3://bucket/voters.parquet"}, "irrelevant", None, _Progress())

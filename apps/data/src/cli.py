@@ -119,7 +119,7 @@ def rename_schema() -> None:
 def drop_schema() -> None:
     """Drop ``ducklake.<schema>`` and all tables in it (CASCADE). Idempotent.
 
-    uv run drop-schema --schema nys_voter_file_v1
+    uv run drop-schema --schema ny_voter_file_v1
     """
     parser = argparse.ArgumentParser(prog="drop-schema", description=drop_schema.__doc__)
     parser.add_argument("--schema", required=True, help="Schema to drop.")

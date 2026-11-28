@@ -1,7 +1,7 @@
 """Florida raw registration + history → the `Person` schema plus filterable fields.
 
 Codes come from the Division of Elections' "Voter Extract File Layout" (May 2026).
-State-specific codes map to the canonical cross-state values NYS uses where the
+State-specific codes map to the canonical cross-state values New York uses where the
 meaning matches (parties, statuses, election types, voting methods), and to
 Florida's own values otherwise.
 """
@@ -88,8 +88,8 @@ FL_COUNTIES: dict[str, tuple[str, str]] = {
     "WAS": ("Washington", "12133"),
 }
 
-# Party code → canonical enrollment. The six NYS also has share its values;
-# IND is the Independent Party of Florida, not NYS's Independence Party. Every
+# Party code → canonical enrollment. The six parties New York also has share its values;
+# IND is the Independent Party of Florida, not New York's Independence Party. Every
 # other registered party is `other`.
 FL_ENROLLMENTS: dict[str, str] = {
     "DEM": "democratic",

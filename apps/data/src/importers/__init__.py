@@ -9,7 +9,7 @@ decode, transform to the canonical `Person` schema, value canonicalization);
 everything *below* it (geocode → matching → assembly → aggregate) is the shared
 pipeline that doesn't care where the data came from.
 
-Curated known-format importers (``nys_voter_file``, future state files) are the
+Curated known-format importers (``ny_voter_file``, future state files) are the
 premium tier — they bake the manifest and canonicalize values. The generic
 mapping-driven importer is the coverage floor. Both emit the one `Manifest` the
 rest of the app reads.

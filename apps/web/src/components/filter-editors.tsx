@@ -214,7 +214,7 @@ function ContactFilterEditor({
 
 // NYC precincts canonicalize as `AA-EEE` (zero-padded AD, dash, zero-padded ED).
 // Accept compact 5-digit input as a shortcut.
-const nysPrecinct = (v: string) => (/^\d{5}$/.test(v) ? `${v.slice(0, 2)}-${v.slice(2)}` : v);
+const nyPrecinct = (v: string) => (/^\d{5}$/.test(v) ? `${v.slice(0, 2)}-${v.slice(2)}` : v);
 
 // Florida precincts are stored county-prefixed (`DAD-135`, `BRO-Q043`).
 // Accept any case and separator, and drop a `.N` split suffix copied from a
@@ -242,7 +242,7 @@ const gaDistrict = (v: string) => (/^\d{1,2}$/.test(v) ? v.padStart(3, "0") : v)
 // queried. Anything the normalizer doesn't recognize passes through
 // unchanged so the user can see the bad value and correct it.
 const NORMALIZERS: Record<string, Record<string, (v: string) => string>> = {
-  nys_voter_file: { precinct: nysPrecinct },
+  ny_voter_file: { precinct: nyPrecinct },
   fl_voter_file: { precinct: flPrecinct },
   ga_voter_file: {
     precinct: gaPlaceLocal,

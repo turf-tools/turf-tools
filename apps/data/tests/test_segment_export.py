@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 import duckdb
-from src.importers.nys_voter_file.manifest import NYS_MANIFEST
+from src.importers.ny_voter_file.manifest import NY_MANIFEST
 from src.models import EXPORT_COLUMNS
 from src.segment_export import ExportColumnError, export_sql, household_columns, people_columns
 
@@ -36,7 +36,7 @@ def _conn() -> duckdb.DuckDBPyConnection:
     conn = duckdb.connect()
     conn.execute(PERSONS)
     conn.execute("""
-        ALTER TABLE persons ADD COLUMN external_id_type VARCHAR DEFAULT 'nys';
+        ALTER TABLE persons ADD COLUMN external_id_type VARCHAR DEFAULT 'ny_sboe';
         ALTER TABLE persons ADD COLUMN city VARCHAR DEFAULT 'NEW YORK';
         ALTER TABLE persons ADD COLUMN state VARCHAR DEFAULT 'NY';
         ALTER TABLE persons ADD COLUMN zip5 VARCHAR DEFAULT '10001';
@@ -52,18 +52,18 @@ def _columns(conn: duckdb.DuckDBPyConnection) -> set[str]:
 
 
 def _run(conn: duckdb.DuckDBPyConnection, rows, columns, where: str = "", params: list | None = None):
-    sql = export_sql(rows, columns, where, NYS_MANIFEST, _columns(conn)).replace("{persons_geocoded}", "persons")
+    sql = export_sql(rows, columns, where, NY_MANIFEST, _columns(conn)).replace("{persons_geocoded}", "persons")
     return conn.execute(sql, params or []).fetchall()
 
 
 def test_people_columns_are_core_then_manifest_fields_present_in_the_table() -> None:
     present = set(EXPORT_COLUMNS) | {"enrollment", "voting_history", "gender"}
-    columns = people_columns(NYS_MANIFEST, present)
+    columns = people_columns(NY_MANIFEST, present)
     assert columns[: len(EXPORT_COLUMNS)] == EXPORT_COLUMNS
     assert "enrollment" in columns and "gender" in columns
     assert "voting_history" not in columns
     assert "precinct" not in columns  # in the manifest, not in this table
-    assert "middle_name" not in people_columns(NYS_MANIFEST, present - {"middle_name"})
+    assert "middle_name" not in people_columns(NY_MANIFEST, present - {"middle_name"})
 
 
 def test_people_default_is_the_core_columns_the_table_has() -> None:

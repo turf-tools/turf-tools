@@ -6,9 +6,9 @@ Below we document the currently supported importer formats. We plan to expand th
 
 ## Formats
 
-### New York State Voter File (`nys_voter_file`)
+### New York State Voter File (`ny_voter_file`)
 
-The NYSVOTER statewide export, laid out per the state's "Data File Layout for voter list exports from NYSVOTER". It includes 47 fields, with a list and order specified in `nys_voter_file/decode.py`. Accepted formats are:
+The NYSVOTER statewide export, laid out per the state's "Data File Layout for voter list exports from NYSVOTER". It includes 47 fields, with a list and order specified in `ny_voter_file/decode.py`. Accepted formats are:
 
 - **`.txt`** — the raw export as the state ships it: no header, every field quoted, Latin-1. Fields are read by position.
 - **`.csv`** — either the raw export (no header, read like the `.txt`) or a CSV (UTF-8 or Latin-1) whose first row names the columns.
@@ -46,7 +46,7 @@ An importer first reads its source into `persons_raw`, naming each column after 
 
 Each person must come out once: validation rejects repeated IDs. If the source can list someone more than once, the transform picks one record per ID with `one_record_per_id_sql` (`dedupe.py`), ordered by the importer's own preference, before applying the import filter.
 
-Each package must include sample files in `sample_data/`, named after the source they fill: `<source key>.<ext>`. The files that share an extension form one sample, a complete set of sources in one accepted format (NYS has three: `file.txt`, `file.csv`, and `file.parquet`; Florida has one: `detail.zip` with `history.zip`). These should be small files with a repeated set of invented people, each in its format's exact layout, all built by a corresponding `make_sample.py`. For testing, `tests/test_importers.py` loads every sample of every registered importer and runs the same checks on each (required columns, unique IDs, filters, repeatable results). It also checks that all of an importer's samples produce identical people. Tests that are unique to a specific format can go in a format-specific test file, like `tests/test_nys_voter_file.py`.
+Each package must include sample files in `sample_data/`, named after the source they fill: `<source key>.<ext>`. The files that share an extension form one sample, a complete set of sources in one accepted format (New York has three: `file.txt`, `file.csv`, and `file.parquet`; Florida has one: `detail.zip` with `history.zip`). These should be small files with a repeated set of invented people, each in its format's exact layout, all built by a corresponding `make_sample.py`. For testing, `tests/test_importers.py` loads every sample of every registered importer and runs the same checks on each (required columns, unique IDs, filters, repeatable results). It also checks that all of an importer's samples produce identical people. Tests that are unique to a specific format can go in a format-specific test file, like `tests/test_ny_voter_file.py`.
 
 Reading sources is shared: `streams.py` opens local paths and links, finds zip members by name (skipping macOS Finder metadata), and streams text into a table; `tabular.py` reads a CSV-with-header or parquet against a layout; `history.py` turns one row per vote into the canonical `voting_history` list, with the election types every importer uses (`ELECTION_TYPES`); `sql.py` holds the transform's value-mapping and import-filter clauses.
 

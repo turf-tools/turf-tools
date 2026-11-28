@@ -1,13 +1,13 @@
 """Unit tests for the voting-history parser and canonical-label maps."""
 
 from src.importers.history import ELECTION_TYPES
-from src.importers.nys_voter_file.transform import (
-    NYS_ENROLLMENTS,
-    NYS_REGISTRATION_STATUSES,
+from src.importers.ny_voter_file.transform import (
+    NY_ENROLLMENTS,
+    NY_REGISTRATION_STATUSES,
 )
-from src.importers.nys_voter_file.voting_history import (
-    NYS_ELECTION_TYPES,
-    NYS_VOTING_METHODS,
+from src.importers.ny_voter_file.voting_history import (
+    NY_ELECTION_TYPES,
+    NY_VOTING_METHODS,
     parse_entry,
     parse_voting_history,
 )
@@ -207,11 +207,11 @@ def test_parse_voting_history_drops_unparseable_silently():
 
 def test_election_type_label_values_are_canonical_set():
     """The canonical labels stay within the shared election types."""
-    assert set(NYS_ELECTION_TYPES.values()) <= set(ELECTION_TYPES)
+    assert set(NY_ELECTION_TYPES.values()) <= set(ELECTION_TYPES)
 
 
 def test_voting_method_label_values_are_canonical_set():
-    assert set(NYS_VOTING_METHODS.values()) == {
+    assert set(NY_VOTING_METHODS.values()) == {
         "poll_site",
         "early_voting",
         "absentee",
@@ -222,44 +222,44 @@ def test_voting_method_label_values_are_canonical_set():
 
 
 def test_registration_status_known_codes():
-    assert NYS_REGISTRATION_STATUSES["A"] == "active"
-    assert NYS_REGISTRATION_STATUSES["I"] == "inactive"
-    assert NYS_REGISTRATION_STATUSES["AF"] == "federal_only"
-    assert NYS_REGISTRATION_STATUSES["AP"] == "presidential_only"
-    assert NYS_REGISTRATION_STATUSES["AM"] == "military"
-    assert NYS_REGISTRATION_STATUSES["AU"] == "overseas"
-    assert NYS_REGISTRATION_STATUSES["17"] == "preregistered"
+    assert NY_REGISTRATION_STATUSES["A"] == "active"
+    assert NY_REGISTRATION_STATUSES["I"] == "inactive"
+    assert NY_REGISTRATION_STATUSES["AF"] == "federal_only"
+    assert NY_REGISTRATION_STATUSES["AP"] == "presidential_only"
+    assert NY_REGISTRATION_STATUSES["AM"] == "military"
+    assert NY_REGISTRATION_STATUSES["AU"] == "overseas"
+    assert NY_REGISTRATION_STATUSES["17"] == "preregistered"
 
 
 def test_enrollment_top_level_codes():
-    """Top-level NYS enrollment codes resolve without the OTH+OTHERPARTY two-step."""
-    assert NYS_ENROLLMENTS[("DEM", None)] == "democratic"
-    assert NYS_ENROLLMENTS[("REP", None)] == "republican"
-    assert NYS_ENROLLMENTS[("CON", None)] == "conservative"
-    assert NYS_ENROLLMENTS[("WOR", None)] == "working_families"
-    assert NYS_ENROLLMENTS[("BLK", None)] == "unaffiliated"
+    """Top-level New York enrollment codes resolve without the OTH+OTHERPARTY two-step."""
+    assert NY_ENROLLMENTS[("DEM", None)] == "democratic"
+    assert NY_ENROLLMENTS[("REP", None)] == "republican"
+    assert NY_ENROLLMENTS[("CON", None)] == "conservative"
+    assert NY_ENROLLMENTS[("WOR", None)] == "working_families"
+    assert NY_ENROLLMENTS[("BLK", None)] == "unaffiliated"
 
 
 def test_enrollment_oth_resolves_to_specific_parties():
     """`OTH` + `OTHERPARTY` resolves to specific cross-state-portable labels."""
-    assert NYS_ENROLLMENTS[("OTH", "IND")] == "independence"
-    assert NYS_ENROLLMENTS[("OTH", "Ind")] == "independence"  # case variant
-    assert NYS_ENROLLMENTS[("OTH", "GRE")] == "green"
-    assert NYS_ENROLLMENTS[("OTH", "LBT")] == "libertarian"
-    assert NYS_ENROLLMENTS[("OTH", "REF")] == "reform"
+    assert NY_ENROLLMENTS[("OTH", "IND")] == "independence"
+    assert NY_ENROLLMENTS[("OTH", "Ind")] == "independence"  # case variant
+    assert NY_ENROLLMENTS[("OTH", "GRE")] == "green"
+    assert NY_ENROLLMENTS[("OTH", "LBT")] == "libertarian"
+    assert NY_ENROLLMENTS[("OTH", "REF")] == "reform"
 
 
 def test_enrollment_defunct_ny_only_parties_bucket_to_other():
     """WEP and SAM are NY-only defunct ballot lines; bucketed to 'other'."""
-    assert NYS_ENROLLMENTS[("OTH", "WEP")] == "other"
-    assert NYS_ENROLLMENTS[("OTH", "SAM")] == "other"
+    assert NY_ENROLLMENTS[("OTH", "WEP")] == "other"
+    assert NY_ENROLLMENTS[("OTH", "SAM")] == "other"
 
 
 def test_udf_parses_voting_history_inside_duckdb(conn):
     """The parse runs as a DuckDB scalar UDF during import (streamed, never the
     whole column in Python). Pins the mechanism end to end: registration, NULL
     handling, and the JSON → STRUCT[] cast, against a real DuckLake connection."""
-    from src.importers.nys_voter_file.importer import register_voting_history_udf
+    from src.importers.ny_voter_file.importer import register_voting_history_udf
 
     conn.execute(
         "CREATE TABLE _vh_probe AS SELECT * FROM (VALUES "

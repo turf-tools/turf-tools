@@ -1,4 +1,4 @@
-"""Write the NYS samples: the same invented people in each accepted format.
+"""Write the New York samples: the same invented people in each accepted format.
 
 - `file.txt` — the raw NYSVOTER export's exact byte format: headerless, every
   field quoted, CRLF line endings, Latin-1, street names padded inside their
@@ -13,7 +13,7 @@ import handles; the comment beside it says what.
 
 Run from apps/data/ after editing the rows:
 
-    uv run python -m src.importers.nys_voter_file.sample_data.make_sample
+    uv run python -m src.importers.ny_voter_file.sample_data.make_sample
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ import csv
 from pathlib import Path
 
 import duckdb
-from src.importers.nys_voter_file.decode import LAYOUT
+from src.importers.ny_voter_file.decode import LAYOUT
 from src.importers.streams import C1_STRIP_TABLE
 
 HERE = Path(__file__).parent

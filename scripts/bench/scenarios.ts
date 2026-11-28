@@ -2,7 +2,7 @@
 // drive query cost — selectivity (2M vs 10k results), step count, verb mix
 // (add disables the cascade's WHERE pushdown), and filters that resolve
 // against operational data (canvass) or voting history. Field keys/values
-// are the NYS voter file vocabulary, so scenarios run unchanged against any
+// are the New York voter file vocabulary, so scenarios run unchanged against any
 // environment with that dataset. Custom-field filters reference per-dataset
 // ids, so those arrive via --extra <file.json> instead.
 

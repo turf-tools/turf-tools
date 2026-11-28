@@ -12,10 +12,10 @@ from src.dsl.criteria import (
     Step,
     build_field_catalog,
 )
-from src.importers.nys_voter_file.manifest import NYS_MANIFEST
+from src.importers.ny_voter_file.manifest import NY_MANIFEST
 from src.tables import resolve
 
-NYS = build_field_catalog(NYS_MANIFEST)
+NY = build_field_catalog(NY_MANIFEST)
 
 
 def _conn() -> duckdb.DuckDBPyConnection:
@@ -43,7 +43,7 @@ def _local(sql: str) -> str:
 
 def _ids(conn: duckdb.DuckDBPyConnection, criteria: Criteria) -> set[str]:
     params: list = []
-    where = _local(criteria_to_where(NYS, criteria, None, params))
+    where = _local(criteria_to_where(NY, criteria, None, params))
     return {r[0] for r in conn.execute(f"SELECT external_id FROM persons {where}", params).fetchall()}
 
 
@@ -85,7 +85,7 @@ def test_params_bind_in_order_around_a_fill() -> None:
         ]
     )
     params: list = []
-    criteria_to_where(NYS, criteria, None, params)
+    criteria_to_where(NY, criteria, None, params)
     assert params == ["republican", "democratic", "democratic"]
     assert _ids(_conn(), criteria) == {"a1", "a2", "a3", "b1", "b2", "c1", "d1"}
 
@@ -96,7 +96,7 @@ def test_stacked_fills() -> None:
 
 
 def test_first_step_fill_matches_everyone_until_a_step_precedes_it() -> None:
-    assert criteria_to_where(NYS, Criteria(steps=[_household()]), None, []) == ""
+    assert criteria_to_where(NY, Criteria(steps=[_household()]), None, []) == ""
     criteria = Criteria(steps=[_household(), _party("narrow", "republican")])
     assert _ids(_conn(), criteria) == {"a3", "b2", "d1"}
     _cascade_matches_prefixes(criteria)
@@ -106,11 +106,11 @@ def test_household_outside_add_is_inactive() -> None:
     for verb in ("narrow", "remove"):
         criteria = Criteria(steps=[_party("narrow", "republican"), _household(verb)])
         assert _ids(_conn(), criteria) == {"a3", "b2", "d1"}
-    assert criteria_to_where(NYS, Criteria(steps=[_household("narrow")]), None, []) == ""
+    assert criteria_to_where(NY, Criteria(steps=[_household("narrow")]), None, []) == ""
 
 
 def test_fill_names_the_persons_placeholder() -> None:
-    where = criteria_to_where(NYS, Criteria(steps=[_party("narrow", "republican"), _household()]), None, [])
+    where = criteria_to_where(NY, Criteria(steps=[_party("narrow", "republican"), _household()]), None, [])
     assert "{persons_geocoded}" in where
     assert "ducklake.testds_v1.persons_geocoded" in resolve(where, "testds_v1")
 
@@ -118,7 +118,7 @@ def test_fill_names_the_persons_placeholder() -> None:
 def _cascade_matches_prefixes(criteria: Criteria) -> None:
     conn = _conn()
     params: list = []
-    sql = _local(cascade_sql(NYS, criteria, "persons", params))
+    sql = _local(cascade_sql(NY, criteria, "persons", params))
     assert "AS c_" not in sql  # per-prefix path, not the single-scan columns
     got = list(conn.execute(sql, params).fetchone())
     expected = [conn.execute("SELECT count(*) FROM persons").fetchone()[0]]

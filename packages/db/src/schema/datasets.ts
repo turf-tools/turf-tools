@@ -13,12 +13,12 @@ export const datasets = app.table(
   {
     datasetId: uuid().defaultRandom().primaryKey(),
     // snake_case, unique per deployment. The per-version DuckLake schema name
-    // derives as `${slug}_v${versionNumber}` (e.g. `nys_voter_file_v1`), so
+    // derives as `${slug}_v${versionNumber}` (e.g. `ny_voter_file_v1`), so
     // slug is effectively immutable — a rename means renaming those schemas.
     slug: text().notNull(),
     name: text().notNull(),
     // Which curated importer decodes this dataset's sources (e.g.
-    // "nys_voter_file"). Fixed at creation — every version is the same kind of
+    // "ny_voter_file"). Fixed at creation — every version is the same kind of
     // data — and resolved to a class through the data-side importer registry.
     importer: text().notNull(),
     // Optional row filter every version's import applies (`column IN values`

@@ -36,9 +36,9 @@ from src.dsl.criteria import (
 )
 from src.importers.fl_voter_file.manifest import FL_MANIFEST
 from src.importers.ga_voter_file.manifest import GA_MANIFEST
-from src.importers.nys_voter_file.manifest import NYS_MANIFEST
+from src.importers.ny_voter_file.manifest import NY_MANIFEST
 
-# The compiler is manifest-driven; exercise it against the real NYS field set.
+# The compiler is manifest-driven; exercise it against the real New York field set.
 # The election registry is per-version data (bits assigned newest-first at
 # import); count-filter windows are relative to today, so key years are too.
 # `2005-general` at bit 64 exercises the second mask word.
@@ -51,7 +51,7 @@ ELECTION_BITS = {
     f"{_Y - 2}-general": 4,
     "2005-general": 64,
 }
-CATALOG = build_field_catalog(NYS_MANIFEST, election_bits=ELECTION_BITS)
+CATALOG = build_field_catalog(NY_MANIFEST, election_bits=ELECTION_BITS)
 GA_CATALOG = build_field_catalog(GA_MANIFEST, election_bits=ELECTION_BITS)
 
 
@@ -530,7 +530,7 @@ def test_voting_history_detail_unknown_key_matches_nothing() -> None:
 def test_voting_history_without_registry_raises() -> None:
     """A version resolved without an election registry can't compile
     voting-history filters — backfill/reimport, never silently mis-filter."""
-    catalog = build_field_catalog(NYS_MANIFEST)
+    catalog = build_field_catalog(NY_MANIFEST)
     with pytest.raises(CriteriaError, match="registry"):
         criteria_to_where(
             catalog,
@@ -676,9 +676,9 @@ def test_mixed_verb_sequence_preserves_order() -> None:
 # ---------------------------------------------------------------------------
 
 
-WIDE = "ducklake.main.nys_custom_wide"
+WIDE = "ducklake.main.ny_custom_wide"
 CUSTOM_CATALOG = build_field_catalog(
-    NYS_MANIFEST,
+    NY_MANIFEST,
     custom_table=WIDE,
     custom_fields={
         "f-num": "number",
@@ -777,7 +777,7 @@ def test_custom_add_verb_probes_individually() -> None:
 
 
 def test_custom_without_table_matches_nothing() -> None:
-    catalog = build_field_catalog(NYS_MANIFEST, custom_table=None, custom_fields={"f-enum": "enum"})
+    catalog = build_field_catalog(NY_MANIFEST, custom_table=None, custom_fields={"f-enum": "enum"})
     params: list = []
     where = criteria_to_where(
         catalog,
@@ -1065,7 +1065,7 @@ def test_cascade_supports_stacked_subquery_filters() -> None:
     conn.execute("INSERT INTO cf VALUES (1,'1','40'), (2,'2',NULL)")
 
     catalog = build_field_catalog(
-        NYS_MANIFEST, custom_table="cf", custom_fields={"f-enum": "enum", "f-code": "text_multi"}
+        NY_MANIFEST, custom_table="cf", custom_fields={"f-enum": "enum", "f-code": "text_multi"}
     )
     criteria = Criteria(
         steps=[
@@ -1101,7 +1101,7 @@ def test_custom_multi_category_matches_any_value_end_to_end() -> None:
     conn.execute("INSERT INTO persons VALUES ('A',1), ('B',2), ('C',3), ('D',4)")
     conn.execute("CREATE TABLE cf (person_h UBIGINT, f_fmulti VARCHAR[])")
     conn.execute("INSERT INTO cf VALUES (1,['1','2']), (2,['1']), (3,['2','3']), (4,NULL)")
-    catalog = build_field_catalog(NYS_MANIFEST, custom_table="cf", custom_fields={"f-multi": "enum_multi"})
+    catalog = build_field_catalog(NY_MANIFEST, custom_table="cf", custom_fields={"f-multi": "enum_multi"})
 
     def matches(values: list[str]) -> list[str]:
         params: list = []

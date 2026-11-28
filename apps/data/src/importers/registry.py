@@ -12,13 +12,13 @@ from typing import TYPE_CHECKING
 from src.importers.base import ImporterSpec, importer_spec
 from src.importers.fl_voter_file import FlVoterFileImporter
 from src.importers.ga_voter_file import GaVoterFileImporter
-from src.importers.nys_voter_file import NysVoterFileImporter
+from src.importers.ny_voter_file import NyVoterFileImporter
 
 if TYPE_CHECKING:
     from src.importers.base import Importer
 
 IMPORTERS: dict[str, type[Importer]] = {
-    NysVoterFileImporter.name: NysVoterFileImporter,
+    NyVoterFileImporter.name: NyVoterFileImporter,
     FlVoterFileImporter.name: FlVoterFileImporter,
     GaVoterFileImporter.name: GaVoterFileImporter,
 }

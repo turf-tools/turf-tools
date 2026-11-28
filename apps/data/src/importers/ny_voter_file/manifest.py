@@ -1,6 +1,6 @@
-"""The NYS voter-file field manifest.
+"""The New York voter-file field manifest.
 
-The filterable fields a NYS voter file produces, owned by the importer that
+The filterable fields a New York voter file produces, owned by the importer that
 produces them. The web renders the segment/zone editors from it and the data
 server compiles filters against it. System filters (`all`, `canvass-outcome`,
 `canvass-response`, `segment`) are dataset-independent and live outside the
@@ -16,7 +16,7 @@ def _enum(value: str, label: str) -> EnumValue:
     return EnumValue(value=value, label=label)
 
 
-NYS_MANIFEST = Manifest(
+NY_MANIFEST = Manifest(
     fields=[
         # Identity + demographics
         [
@@ -37,7 +37,7 @@ NYS_MANIFEST = Manifest(
                 column="county_code",
                 label="County",
                 filter_kind="enum",
-                # Field is canonical; values are NYS-local (5 BOE county codes → boroughs).
+                # Field is canonical; values are New York-local (5 BOE county codes → boroughs).
                 values=[
                     _enum("03", "Bronx"),
                     _enum("24", "Kings"),

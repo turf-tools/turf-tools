@@ -20,10 +20,10 @@ from src.importers.sql import case_from_map, where_sql
 if TYPE_CHECKING:
     from src.importers.base import ImportFilter
 
-# NYS raw → canonical mappings used by the SQL CASE expressions below.
-# Keys are NYS-specific codes, mapped to their cross-state canonical values.
+# New York raw → canonical mappings used by the SQL CASE expressions below.
+# Keys are New York-specific codes, mapped to their cross-state canonical values.
 
-NYS_REGISTRATION_STATUSES: dict[str, str] = {
+NY_REGISTRATION_STATUSES: dict[str, str] = {
     "A": "active",
     "I": "inactive",
     "AF": "federal_only",
@@ -33,10 +33,10 @@ NYS_REGISTRATION_STATUSES: dict[str, str] = {
     "17": "preregistered",
 }
 
-# NYS BOE county code → 5-digit county FIPS (state 36 + county), so the
+# New York BOE county code → 5-digit county FIPS (state 36 + county), so the
 # geo extent loads each voter's own county. BOE codes run alphabetically
 # with St. Lawrence after Seneca; FIPS files it as "Saint", before Saratoga.
-NYS_COUNTY_FIPS: dict[str, str] = {
+NY_COUNTY_FIPS: dict[str, str] = {
     "01": "36001", "02": "36003", "03": "36005", "04": "36007", "05": "36009", "06": "36011",
     "07": "36013", "08": "36015", "09": "36017", "10": "36019", "11": "36021", "12": "36023",
     "13": "36025", "14": "36027", "15": "36029", "16": "36031", "17": "36033", "18": "36035",
@@ -50,9 +50,9 @@ NYS_COUNTY_FIPS: dict[str, str] = {
     "61": "36121", "62": "36123",
 }  # fmt: skip
 
-# NYS encodes party as (ENROLLMENT, OTHERPARTY); flatten the two-step
+# New York encodes party as (ENROLLMENT, OTHERPARTY); flatten the two-step
 # into a canonical label.
-NYS_ENROLLMENTS: dict[tuple[str, str | None], str] = {
+NY_ENROLLMENTS: dict[tuple[str, str | None], str] = {
     ("DEM", None): "democratic",
     ("REP", None): "republican",
     ("CON", None): "conservative",
@@ -74,7 +74,7 @@ def _enrollment_case_sql() -> str:
     canonical party label. Unmatched `OTH` + OTHERPARTY values fall back
     to `other`."""
     pairs_by_enrollment: dict[str, list[tuple[str | None, str]]] = {}
-    for (enr, other), canonical in NYS_ENROLLMENTS.items():
+    for (enr, other), canonical in NY_ENROLLMENTS.items():
         pairs_by_enrollment.setdefault(enr, []).append((other, canonical))
 
     parts: list[str] = []
@@ -113,11 +113,11 @@ def _iso_date_sql(col: str) -> str:
 _CURRENT_RECORD_FIRST = "CASE WHEN r.status = 'I' THEN 1 ELSE 0 END, r.regdate DESC NULLS LAST, r.countycode"
 
 
-def nys_sboe_transformation_query(
+def ny_sboe_transformation_query(
     source_table: str,
     filter: ImportFilter | None = None,
 ) -> str:
-    """SQL transformation from NYS SBOE raw voter file → Person schema.
+    """SQL transformation from New York SBOE raw voter file → Person schema.
 
     Args:
         source_table: fully-qualified `persons_raw` table the query reads from,
@@ -175,10 +175,10 @@ SELECT
     raw.gender AS gender,
     {_iso_date_sql("raw.dob")} AS date_of_birth,
     {_iso_date_sql("raw.regdate")} AS registration_date,
-    coalesce({case_from_map("raw.status", NYS_REGISTRATION_STATUSES)}, 'unknown') AS registration_status,
+    coalesce({case_from_map("raw.status", NY_REGISTRATION_STATUSES)}, 'unknown') AS registration_status,
     {_iso_date_sql("raw.lastvoterdate")} AS last_voted_date,
     raw.countycode AS county_code,
-    {case_from_map("raw.countycode", NYS_COUNTY_FIPS)} AS county_fips,
+    {case_from_map("raw.countycode", NY_COUNTY_FIPS)} AS county_fips,
     -- `precinct` is the smallest political unit. NYC uses the
     -- "AA-EEE" assembly+election composite; a bare ED is
     -- meaningless across assembly districts.

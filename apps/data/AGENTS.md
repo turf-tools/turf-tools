@@ -63,7 +63,7 @@ don't need to know whether a fresh table was written.
 
 The input is a **voter file** — a state's voter roll export. The
 downstream canonical schema is **Person** (`src/models.py`). We keep
-"voter_file" in input-side names (`nys_voter_file`, `NysVoterFileImporter`)
+"voter_file" in input-side names (`ny_voter_file`, `NyVoterFileImporter`)
 because that's literally what's being loaded.
 Everything after validation uses "person" because rows conform to the
 Person schema regardless of source.
@@ -455,7 +455,7 @@ belong to (`4TH FL` → `FL 4`, `8B NORTH TOWER` → `NORTH TOWER 8B`), and a
 code's pieces join across a space or hyphen (`6 D`, `6-D` → `6D`). A word is
 a unit word or any four or more letters; anything else is a code. The word
 tables come from spellings found side by side in the same buildings of the
-NYS and Florida files.
+New York and Florida files.
 
 `aggregate.buildings_geocoded` and `aggregate.doors_geocoded` GROUP BY
 these keys to produce one row per physical structure / unit; a

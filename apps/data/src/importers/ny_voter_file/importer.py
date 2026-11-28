@@ -1,4 +1,4 @@
-"""The NYS voter-file importer.
+"""The New York voter-file importer.
 
 `source → (persons_validated, manifest)` for the New York State statewide voter
 file. Owns the full front of the pipeline: decode the raw headerless layout
@@ -25,10 +25,10 @@ from src.importers.base import (
     redact_source,
 )
 from src.importers.history import VOTING_HISTORY_TYPE
-from src.importers.nys_voter_file.decode import NOT_PURGED, NYS_LAYOUT, decode_raw_to_table, source_format
-from src.importers.nys_voter_file.manifest import NYS_MANIFEST
-from src.importers.nys_voter_file.transform import nys_sboe_transformation_query
-from src.importers.nys_voter_file.voting_history import parse_voting_history
+from src.importers.ny_voter_file.decode import NOT_PURGED, NY_LAYOUT, decode_raw_to_table, source_format
+from src.importers.ny_voter_file.manifest import NY_MANIFEST
+from src.importers.ny_voter_file.transform import ny_sboe_transformation_query
+from src.importers.ny_voter_file.voting_history import parse_voting_history
 from src.importers.streams import check_source_exists
 from src.importers.tabular import csv_has_header, load_tabular_to_table
 from src.importers.validate import validated_persons
@@ -61,10 +61,10 @@ def register_voting_history_udf(conn: duckdb.DuckDBPyConnection) -> None:
     )
 
 
-class NysVoterFileImporter:
-    """Curated importer for the NYS statewide voter file. Implements `Importer`."""
+class NyVoterFileImporter:
+    """Curated importer for the New York statewide voter file. Implements `Importer`."""
 
-    name = "nys_voter_file"
+    name = "ny_voter_file"
     LABEL = "New York State Voter File"
     SOURCES = (
         SourceSpec(
@@ -85,7 +85,7 @@ class NysVoterFileImporter:
     PROGRESS_STEPS = 3  # decode, transform, parse+validate
 
     def manifest(self) -> Manifest:
-        return NYS_MANIFEST
+        return NY_MANIFEST
 
     def load(
         self,
@@ -121,20 +121,20 @@ class NysVoterFileImporter:
         #    A remote source can't be checked up front the way a local path can,
         #    so this is where a bad URL surfaces.
         try:
-            if fmt == "txt" or (fmt == "csv" and not csv_has_header(source, NYS_LAYOUT)):
+            if fmt == "txt" or (fmt == "csv" and not csv_has_header(source, NY_LAYOUT)):
                 decode_raw_to_table(source, raw_fqn, conn)
             else:
-                load_tabular_to_table(source, fmt, raw_fqn, conn, NYS_LAYOUT, NOT_PURGED)
+                load_tabular_to_table(source, fmt, raw_fqn, conn, NY_LAYOUT, NOT_PURGED)
         except (duckdb.Error, OSError) as exc:
             raise SourceUnreadableError(
                 f"Could not read the import source {redact_source(source)!r}. Check that it exists and is reachable."
             ) from exc
         progress.advance()
 
-        # 2. Transform to the canonical Person schema (raw NYS codes → canonical
+        # 2. Transform to the canonical Person schema (raw New York codes → canonical
         #    labels, address assembly, etc.). `voter_history` rides through as a
         #    transient raw column for step 3.
-        query = nys_sboe_transformation_query(source_table=raw_fqn, filter=filter)
+        query = ny_sboe_transformation_query(source_table=raw_fqn, filter=filter)
         conn.execute(f"CREATE OR REPLACE TABLE {transformed_fqn} AS {query}")
         progress.advance()
 

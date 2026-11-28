@@ -125,7 +125,7 @@ def unit_label_sql(col: str) -> str:
 
     The rules run twice: moving words to the front can expose a type word or
     a glued unit word for the earlier steps. Two passes settle every unit in
-    the NYS and Florida files this was built from (a third changes nothing)."""
+    the New York and Florida files this was built from (a third changes nothing)."""
     return _unit_label_pass_sql(_unit_label_pass_sql(col))
 
 
@@ -443,7 +443,7 @@ UNIT_WORDS: list[str] = [
 ]
 
 # Spellings of one unit word found side by side in the same buildings of the
-# NYS and Florida voter files, or misspelled there, each mapped to one form.
+# New York and Florida voter files, or misspelled there, each mapped to one form.
 UNIT_SYNONYMS: dict[str, list[str]] = {
     "FL": ["FLR", "FLOOR"],
     "BSMT": [

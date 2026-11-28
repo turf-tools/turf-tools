@@ -1,7 +1,7 @@
 """Dataset-version schema layout + endpoint-facing table allowlist.
 
 DuckLake is laid out one schema per dataset version: a version's tables live in
-`ducklake.<slug>_v<n>.<table>` (e.g. `ducklake.nys_voter_file_v1.persons_geocoded`).
+`ducklake.<slug>_v<n>.<table>` (e.g. `ducklake.ny_voter_file_v1.persons_geocoded`).
 Schemas are created on demand by `ensure_schema(conn, schema)` before any DAG
 node writes; FQNs are built with `table_fqn(schema, table)`. An org's data is
 resolved *through* its active dataset version — see `resolve_version`.
@@ -64,7 +64,7 @@ def schema_fqn(schema: str) -> str:
     """Fully-qualified name for a DuckLake `schema` (no table).
 
     Quoted only when necessary (see `models.quote_ident`), so plain names
-    (`nys_voter_file_v1`) stay readable and any with hyphens still produce
+    (`ny_voter_file_v1`) stay readable and any with hyphens still produce
     valid SQL.
     """
     return f"{PERSON_CATALOG}.{quote_ident(schema)}"
@@ -129,7 +129,7 @@ def reclaim_dropped_files(conn: "duckdb.DuckDBPyConnection") -> None:
 
 def resolve(sql: str, schema: str) -> str:
     """Replace `{name}` placeholders in `sql` with the FQN for that table in
-    `schema` (a dataset-version schema, e.g. `nys_voter_file_v1`). Raises
+    `schema` (a dataset-version schema, e.g. `ny_voter_file_v1`). Raises
     `UnknownAbstractTableError` if any placeholder isn't in `QUERYABLE_TABLES`
     — fail loud rather than silently leave a `{...}` token in the executed SQL.
     """
@@ -146,13 +146,13 @@ def resolve(sql: str, schema: str) -> str:
 # ---------------------------------------------------------------------------
 # Dataset-version schema resolution. Each dataset version's tables live in
 # their own DuckLake schema `<dataset_slug>_v<versionNumber>` (e.g.
-# `nys_voter_file_v1`). An org's data is resolved *through* its active dataset
+# `ny_voter_file_v1`). An org's data is resolved *through* its active dataset
 # version.
 # ---------------------------------------------------------------------------
 
 
 def dataset_version_schema(dataset_slug: str, version_number: int) -> str:
-    """Schema holding one dataset version's tables, e.g. `nys_voter_file_v1`."""
+    """Schema holding one dataset version's tables, e.g. `ny_voter_file_v1`."""
     return f"{dataset_slug}_v{version_number}"
 
 

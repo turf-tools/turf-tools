@@ -1,6 +1,6 @@
 """Voting-history parsing and its code maps.
 
-The parser handles the NYS SBOE `VoterHistory` field's five legacy
+The parser handles the New York SBOE `VoterHistory` field's five legacy
 formats. The maps normalize state-specific raw codes to canonical
 cross-state values as each entry is parsed.
 """
@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 
-NYS_ELECTION_TYPES: dict[str, str] = {
+NY_ELECTION_TYPES: dict[str, str] = {
     "GE": "general",
     "PR": "primary",
     "PP": "presidential_primary",
@@ -19,7 +19,7 @@ NYS_ELECTION_TYPES: dict[str, str] = {
 
 # D (early voting by affidavit) and T (early voting by other method) are early
 # votes; the affidavit only concerns how eligibility was checked.
-NYS_VOTING_METHODS: dict[str, str] = {
+NY_VOTING_METHODS: dict[str, str] = {
     "P": "poll_site",
     "E": "early_voting",
     "D": "early_voting",
@@ -83,26 +83,26 @@ def parse_entry(entry: str) -> dict | None:
 
     if m := _RE_MODERN.match(entry):
         date, code, method = m.groups()
-        etype = NYS_ELECTION_TYPES.get(code)
+        etype = NY_ELECTION_TYPES.get(code)
         if etype is None or not _plausible_year(int(date[:4])):
             return None
         return {
             "year": int(date[:4]),
             "type": etype,
             "date": _yyyymmdd_to_iso(date),
-            "method": NYS_VOTING_METHODS.get(method, "other"),
+            "method": NY_VOTING_METHODS.get(method, "other"),
         }
 
     if m := _RE_CODE_FIRST.match(entry):
         code, date, method = m.groups()
-        etype = NYS_ELECTION_TYPES.get(code)
+        etype = NY_ELECTION_TYPES.get(code)
         if etype is None or not _plausible_year(int(date[:4])):
             return None
         return {
             "year": int(date[:4]),
             "type": etype,
             "date": _yyyymmdd_to_iso(date),
-            "method": NYS_VOTING_METHODS.get(method, "other"),
+            "method": NY_VOTING_METHODS.get(method, "other"),
         }
 
     m = _RE_TRAILING_STATUS.match(entry)
@@ -126,7 +126,7 @@ def parse_entry(entry: str) -> dict | None:
         "year": year,
         "type": etype,
         "date": None,
-        "method": NYS_VOTING_METHODS.get(method_raw, "other"),
+        "method": NY_VOTING_METHODS.get(method_raw, "other"),
     }
 
 
