@@ -13,7 +13,7 @@ const reset = process.argv.includes("--reset");
 
 // Connect to the maintenance DB from DATABASE_URL; CREATE/DROP DATABASE are
 // cluster-level, so the connected database doesn't matter.
-const url = process.env.DATABASE_URL ?? "postgres://postgres:postgres@127.0.0.1:5432/postgres";
+const url = process.env.DATABASE_URL ?? "postgres://postgres:postgres@127.0.0.1:55432/postgres";
 const sql = postgres(url, { max: 1 });
 
 try {

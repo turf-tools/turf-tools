@@ -67,7 +67,7 @@ pnpm dev
 
 This starts:
 
-- `db` — Postgres via Docker Compose (port 5432), skipped when `DATABASE_URL` points elsewhere
+- `db` — Postgres via Docker Compose (port 55432), skipped when `DATABASE_URL` points elsewhere
 - `web` — TanStack Start admin UI and oRPC API (port 3000)
 - `native` — Expo web preview of the mobile app (port 8081)
 - `data` — FastAPI data service (including DuckDB/DuckLake) (port 8000)

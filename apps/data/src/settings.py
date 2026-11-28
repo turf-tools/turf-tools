@@ -10,7 +10,7 @@ def _default_database_url() -> str:
         raise ValueError("DATABASE_URL is required in production.")
     if url := os.environ.get("DATABASE_URL"):
         return url
-    return "postgres://postgres:postgres@127.0.0.1:5432/postgres"
+    return "postgres://postgres:postgres@127.0.0.1:55432/postgres"
 
 
 def _default_keep_import_intermediates() -> bool:
