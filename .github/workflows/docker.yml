@@ -2,7 +2,7 @@ name: Docker
 
 on:
   push:
-    branches: [main, dev]
+    branches: [main, dev, "feat/**"]
   workflow_dispatch:
 
 concurrency:
@@ -36,10 +36,12 @@ jobs:
           VITE_MAPTILER_KEY: ${{ secrets.VITE_MAPTILER_KEY }}
           VITE_MAPTILER_STYLE_ID_LIGHT: ${{ secrets.VITE_MAPTILER_STYLE_ID_LIGHT }}
           VITE_MAPTILER_STYLE_ID_DARK: ${{ secrets.VITE_MAPTILER_STYLE_ID_DARK }}
-        # main → :latest; other branches → :<branch> (plus :sha-<commit> either way)
+        # main → :latest; other branches → :<branch> with / → - (plus :sha-<commit>)
         run: |
           if [ "${{ github.ref_name }}" = "main" ]; then
             bash deploy/build-images.sh
           else
-            bash deploy/build-images.sh --tag "${{ github.ref_name }}"
+            tag="${{ github.ref_name }}"
+            tag="${tag//\//-}"
+            bash deploy/build-images.sh --tag "$tag"
           fi
