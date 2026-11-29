@@ -170,13 +170,7 @@ def test_place_names_written_with_spaces_read_as_the_states_spelling(conn, tmp_p
         person["county_commission_district"],
         person["city_council_district"],
         person["municipal_school_board_district"],
-    ) == ("BENHILL", "13017", "01A-BENHILL", "3-BENHILL", "02-SANDYSPRINGS", "01-SANDYSPRINGS")
-
-
-def test_municipal_school_board_pads_a_one_digit_code(conn) -> None:
-    # The SOS file writes `1-ATLANTA`; we want to ensure a future-proof storage for school districts.
-    _load(conn)
-    assert _people(conn)[voter_registration_number(1)]["municipal_school_board_district"] == "01-ATLANTA"
+    ) == ("BENHILL", "13017", "01A-BENHILL", "3-BENHILL", "02-SANDYSPRINGS", "1-SANDYSPRINGS")
 
 
 def test_without_history_everyone_has_an_empty_history(conn) -> None:

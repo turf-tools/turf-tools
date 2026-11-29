@@ -224,20 +224,14 @@ const flPrecinct = (v: string) => {
   return m ? `${m[1]!.toUpperCase()}-${m[2]!.toUpperCase()}` : v;
 };
 
-// Georgia precincts, county commission districts, and city council districts
-// are stored code first, then the county or city spelled without spaces
-// (`02F1-FULTON`, `3-BENHILL`, `05-ATLANTA`). Accept any case, a place written
-// with spaces, and a space or hyphen between code and place.
+// Georgia precincts, county commission districts, city council districts, and
+// municipal school board districts are stored code first, then the county or
+// city spelled without spaces (`02F1-FULTON`, `3-BENHILL`, `05-ATLANTA`,
+// `1-ATLANTA`). Accept any case, a place written with spaces, and a space or
+// hyphen between code and place.
 const gaPlaceLocal = (v: string) => {
   const m = /^([a-z0-9]+)\s*[\s-]\s*([a-z][a-z ]*)$/i.exec(v);
   return m ? `${m[1]!.toUpperCase()}-${m[2]!.replace(/ /g, "").toUpperCase()}` : v;
-};
-
-// Municipal school board districts are the same shape, but do not have a
-// leading zero (`1-ATLANTA`); store them two-digit like city council to be future-proof.
-const gaMunicipalSchoolBoard = (v: string) => {
-  const m = /^(\d+)\s*[\s-]\s*([a-z][a-z ]*)$/i.exec(v);
-  return m ? `${m[1]!.padStart(2, "0")}-${m[2]!.replace(/ /g, "").toUpperCase()}` : gaPlaceLocal(v);
 };
 
 // Georgia districts are three digits with leading zeros (`058`).
@@ -254,7 +248,7 @@ const NORMALIZERS: Record<string, Record<string, (v: string) => string>> = {
     precinct: gaPlaceLocal,
     county_commission_district: gaPlaceLocal,
     city_council_district: gaPlaceLocal,
-    municipal_school_board_district: gaMunicipalSchoolBoard,
+    municipal_school_board_district: gaPlaceLocal,
     congressional_district: gaDistrict,
     senate_district: gaDistrict,
     house_district: gaDistrict,
