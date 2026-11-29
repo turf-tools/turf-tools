@@ -203,17 +203,23 @@ GA_LAST_PARTIES: dict[str, str] = {
 
 # History `Election Type` → canonical type, matched after uppercasing,
 # collapsing hyphens and runs of spaces, and reading `RUN OFF` as `RUNOFF`.
-# Unlisted labels are `other`.
+# Keys are that normalized form (`NON-PARTISAN` → `NON PARTISAN`). Unlisted
+# labels are `other`.
 GA_ELECTION_TYPES: dict[str, str] = {
     "GENERAL": "general",
     "GENERAL PRIMARY": "primary",
     "GENERAL PRIMARY RUNOFF": "primary_runoff",
     "GENERAL ELECTION RUNOFF": "general_runoff",
     "PRESIDENTIAL PREFERENCE PRIMARY": "presidential_primary",
+    "PPP": "presidential_primary",
     "SPECIAL ELECTION": "special",
     "SPECIAL ELECTION RUNOFF": "special",
     "SPECIAL PRIMARY": "special",
     "SPECIAL PRIMARY RUNOFF": "special",
+    "SPECIAL/NON PARTISAN": "special",
+    "NON PARTISAN": "other",
+    "RECALL": "other",
+    "STATEWIDE": "other",
 }
 
 # The label describes the contest on the voter's ballot, so a special election
