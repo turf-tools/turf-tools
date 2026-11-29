@@ -43,7 +43,7 @@ DEFAULTS: dict[str, str] = {
     "County Commission District": "3",
     "School Board District": "",
     "City Council District": "02-ATLANTA",
-    "Municipal School Board District": "",
+    "Municipal School Board District": "1-ATLANTA",
     "Water Board District": "",
     "Super Council District": "",
     "Super Commissioner District": "",
@@ -104,6 +104,7 @@ PEOPLE: list[dict[str, str]] = [
         "Last Party Voted": "REPUBLICAN",
         "Municipality": "BROOKHAVEN",
         "City Council District": "",
+        "Municipal School Board District": "",
     },
     # Inactive with returned mail; non-partisan last ballot; no last vote.
     {
