@@ -25,6 +25,7 @@ from src.dsl.criteria import (
     KeyFilter,
     NestedFilter,
     NumberRangeFilter,
+    PartyBallotDetailFilter,
     PersonIdSetFilter,
     PhoneFilter,
     Step,
@@ -555,6 +556,69 @@ def test_voting_history_detail_empty_is_inactive() -> None:
             VotingHistoryDetailFilter(
                 kind="voting-history-detail",
                 key="voting_history_detail",
+                mode="any",
+                elections=[],
+            )
+        ),
+        None,
+        params,
+    )
+    assert where == ""
+    assert params == []
+
+
+def test_party_ballot_detail_any_membership() -> None:
+    params: list = []
+    where = criteria_to_where(
+        GA_CATALOG,
+        _narrow(
+            PartyBallotDetailFilter(
+                kind="party-ballot-detail",
+                key="party_ballot_detail",
+                party="democratic",
+                mode="any",
+                elections=[f"{_Y}-primary", f"{_Y - 1}-presidential_primary"],
+            )
+        ),
+        None,
+        params,
+    )
+    assert "e.party = 'democratic'" in where
+    assert "list_contains(?" in where
+    assert "len(" in where and "> 0" in where
+    assert params == [[f"{_Y}-primary", f"{_Y - 1}-presidential_primary"]]
+
+
+def test_party_ballot_detail_all_membership() -> None:
+    params: list = []
+    where = criteria_to_where(
+        GA_CATALOG,
+        _narrow(
+            PartyBallotDetailFilter(
+                kind="party-ballot-detail",
+                key="party_ballot_detail",
+                party="republican",
+                mode="all",
+                elections=[f"{_Y}-primary"],
+            )
+        ),
+        None,
+        params,
+    )
+    assert "e.party = 'republican'" in where
+    assert "list_has_all(" in where
+    assert params == [[f"{_Y}-primary"]]
+
+
+def test_party_ballot_detail_empty_is_inactive() -> None:
+    params: list = []
+    where = criteria_to_where(
+        GA_CATALOG,
+        _narrow(
+            PartyBallotDetailFilter(
+                kind="party-ballot-detail",
+                key="party_ballot_detail",
+                party="democratic",
                 mode="any",
                 elections=[],
             )

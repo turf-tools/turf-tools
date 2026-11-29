@@ -3,14 +3,20 @@
 Codes and labels come from SOS voter-list CSVs and mvp.sos.ga.gov voter-history
 CSVs. Georgia does not register party; race and gender arrive spelled out; the
 birth year is the only age signal (`year_of_birth`). History joins on the
-8-digit registration number and becomes the canonical `voting_history` list.
+8-digit registration number and becomes the canonical `voting_history` list
+plus `party_ballot_history` for primary ballots that carry a party.
 """
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from src.importers.history import VOTING_HISTORY_TYPE, one_vote_per_election_sql
+from src.importers.history import (
+    PARTY_BALLOT_HISTORY_TYPE,
+    VOTING_HISTORY_TYPE,
+    one_party_ballot_per_election_sql,
+    one_vote_per_election_sql,
+)
 from src.importers.sql import case_from_map, county_local_sql, where_sql
 
 if TYPE_CHECKING:
@@ -250,16 +256,22 @@ def _label_type_sql(label: str) -> str:
     return f"coalesce({case_from_map(normalized, GA_ELECTION_TYPES)}, 'other')"
 
 
-def ga_votes_query(registration_table: str, history_table: str, filter: ImportFilter | None = None) -> str:
-    """SQL reducing raw history to one counted vote per voter per election,
-    restricted to the voters the filter keeps. Joined on registration number
-    alone, since a history row's county is wherever the voter lived then."""
+def _election_type_case_sql() -> str:
+    """SQL remapping label-derived types that fall outside their calendar month
+    (a `GENERAL` outside November → `special`)."""
     off_month = " ".join(
         f"WHEN label_type = '{type_}' AND month(election_date) NOT IN ({', '.join(map(str, months))}) THEN 'special'"
         for type_, months in _GENERAL_MONTHS.items()
     )
+    return f"CASE {off_month} ELSE label_type END"
+
+
+def ga_votes_query(registration_table: str, history_table: str, filter: ImportFilter | None = None) -> str:
+    """SQL reducing raw history to one counted vote per voter per election,
+    restricted to the voters the filter keeps. Joined on registration number
+    alone, since a history row's county is wherever the voter lived then."""
     votes = f"""
-    SELECT voter_id, election_date, CASE {off_month} ELSE label_type END AS type, method
+    SELECT voter_id, election_date, {_election_type_case_sql()} AS type, method
     FROM (
         SELECT
             h.voter_registration_number AS voter_id,
@@ -275,6 +287,29 @@ def ga_votes_query(registration_table: str, history_table: str, filter: ImportFi
     )
 """
     return one_vote_per_election_sql(votes)
+
+
+def ga_party_ballots_query(registration_table: str, history_table: str, filter: ImportFilter | None = None) -> str:
+    """SQL reducing raw history to one party ballot per voter per election.
+    Only rows with a mapped `Party` (primary ballots) are kept."""
+    ballots = f"""
+    SELECT voter_id, election_date, {_election_type_case_sql()} AS type, party
+    FROM (
+        SELECT
+            h.voter_registration_number AS voter_id,
+            try_strptime(h.election_date, '%m/%d/%Y')::DATE AS election_date,
+            {_label_type_sql("h.election_type")} AS label_type,
+            {case_from_map("upper(h.party)", GA_LAST_PARTIES)} AS party
+        FROM {history_table} AS h
+        WHERE h.party IS NOT NULL
+          AND h.voter_registration_number IN (
+              SELECT raw.voter_registration_number
+              FROM {registration_table} AS raw
+              {where_sql(filter, FILTER_EXPRESSIONS)}
+          )
+    )
+"""
+    return one_party_ballot_per_election_sql(ballots)
 
 
 def ga_last_party_query(registration_table: str, history_table: str, filter: ImportFilter | None = None) -> str:
@@ -306,10 +341,12 @@ def ga_transformation_query(
     registration_table: str,
     history_table: str,
     party_table: str,
+    party_ballot_table: str,
     filter: ImportFilter | None = None,
 ) -> str:
-    """SQL mapping the raw voter list, joined to the grouped history and each
-    voter's newest party ballot (`ga_last_party_query`), to the Person schema."""
+    """SQL mapping the raw voter list, joined to grouped turnout history, each
+    voter's newest party ballot (`ga_last_party_query`), and the full party-
+    ballot list, to the Person schema."""
     county_fips = {code: fips for code, (_, fips) in GA_COUNTIES.items()}
     # The county as `GA_COUNTIES` spells it, whether or not the file spaces it.
     county_key = "replace(upper(raw.county), ' ', '')"
@@ -365,9 +402,11 @@ SELECT
     replace(upper(raw.city_council_district), ' ', '') AS city_council_district,
     replace(upper(raw.municipal_school_board_district), ' ', '') AS municipal_school_board_district,
     raw.municipality AS municipality,
-    coalesce(history.voting_history, CAST([] AS {VOTING_HISTORY_TYPE})) AS voting_history
+    coalesce(history.voting_history, CAST([] AS {VOTING_HISTORY_TYPE})) AS voting_history,
+    coalesce(party_ballots.party_ballot_history, CAST([] AS {PARTY_BALLOT_HISTORY_TYPE})) AS party_ballot_history
 FROM {registration_table} AS raw
 LEFT JOIN {history_table} AS history ON history.voter_id = raw.voter_registration_number
 LEFT JOIN {party_table} AS party ON party.voter_id = raw.voter_registration_number
+LEFT JOIN {party_ballot_table} AS party_ballots ON party_ballots.voter_id = raw.voter_registration_number
 {where_sql(filter, FILTER_EXPRESSIONS)}
 """

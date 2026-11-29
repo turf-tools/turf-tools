@@ -41,6 +41,7 @@ FilterKind = Literal[
     "date-range",  # date range
     "voting-history-count",  # count of matching elections in a recency window
     "voting-history-detail",  # membership in specific named elections (multi-select)
+    "party-ballot-detail",  # party X in any/all of selected primaries (STRUCT scan)
     "address",  # the geocodable composite (canonical; also filters)
     "phone",  # 10-digit phone number; digits-prefix match and/or exists
     "email",  # lowercased email address; substring match and/or exists

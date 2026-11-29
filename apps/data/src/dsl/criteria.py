@@ -119,6 +119,18 @@ class VotingHistoryDetailFilter(BaseModel):
     elections: list[str]
 
 
+class PartyBallotDetailFilter(BaseModel):
+    """Party ballot in specific named primaries. `party` is the canonical ballot
+    party; `elections` are stable keys (see `dsl/elections.py`); `mode` is any
+    (OR) or all (AND) over those elections."""
+
+    kind: Literal["party-ballot-detail"]
+    key: str
+    party: Literal["democratic", "republican", "non_partisan"]
+    mode: Literal["any", "all"]
+    elections: list[str]
+
+
 class AddressFilter(BaseModel):
     """Single UI element, multiple columns. Compiles to AND-joined clauses
     for whichever sub-fields are non-empty."""
@@ -214,6 +226,7 @@ Filter = Annotated[
     | DateRangeFilter
     | VotingHistoryCountFilter
     | VotingHistoryDetailFilter
+    | PartyBallotDetailFilter
     | AddressFilter
     | NumberRangeFilter
     | CanvassOutcomeFilter
@@ -317,6 +330,12 @@ class VotingHistoryDetailFieldDef(BaseModel):
     bits: dict[str, int] | None = None
 
 
+class PartyBallotDetailFieldDef(BaseModel):
+    kind: Literal["party-ballot-detail"]
+    key: str  # catalog identifier, e.g. "party_ballot_detail"
+    column: str  # the `party_ballot_history` STRUCT[] column
+
+
 class AddressFieldDef(BaseModel):
     kind: Literal["address"]
     key: Literal["address"]
@@ -332,6 +351,7 @@ FieldDef = (
     | DateRangeFieldDef
     | VotingHistoryCountFieldDef
     | VotingHistoryDetailFieldDef
+    | PartyBallotDetailFieldDef
     | AddressFieldDef
 )
 
@@ -430,6 +450,8 @@ def build_field_catalog(
             fields[key] = VotingHistoryDetailFieldDef(
                 kind="voting-history-detail", key=key, column=fd.column or key, bits=election_bits
             )
+        elif fd.filter_kind == "party-ballot-detail":
+            fields[key] = PartyBallotDetailFieldDef(kind="party-ballot-detail", key=key, column=fd.column or key)
         elif fd.filter_kind == "address":
             fields[key] = AddressFieldDef(kind="address", key="address")
         if fd.key_group:

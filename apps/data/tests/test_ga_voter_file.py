@@ -43,6 +43,11 @@ def _history(conn, index: int) -> list[tuple]:
     return [(e["date"], e["type"], e["method"]) for e in person["voting_history"]]
 
 
+def _party_ballots(conn, index: int) -> list[tuple]:
+    person = _people(conn)[voter_registration_number(index)]
+    return [(e["date"], e["type"], e["party"]) for e in person["party_ballot_history"]]
+
+
 def _history_rows() -> tuple[list[str], list[list[str]]]:
     with (SAMPLE_DATA / "history.csv").open(newline="") as f:
         rows = list(csv.reader(f))
@@ -116,6 +121,18 @@ def test_last_party_is_the_newest_party_ballot(conn) -> None:
     }
 
 
+def test_party_ballot_history_keeps_each_primary_party(conn) -> None:
+    _load(conn)
+    assert _party_ballots(conn, 1) == [
+        ("2024-05-21", "primary", "democratic"),
+        ("2024-06-18", "primary_runoff", "democratic"),
+    ]
+    assert _party_ballots(conn, 2) == [("2026-05-19", "primary", "democratic")]
+    assert _party_ballots(conn, 5) == [("2024-03-12", "presidential_primary", "republican")]
+    assert _party_ballots(conn, 3) == []
+    assert _party_ballots(conn, 6) == []
+
+
 def test_without_history_last_party_is_the_voter_lists(conn) -> None:
     _load(conn, {"file": SOURCES["file"]})
     assert _people(conn)[voter_registration_number(2)]["last_party_voted"] == "republican"
@@ -176,7 +193,9 @@ def test_place_names_written_with_spaces_read_as_the_states_spelling(conn, tmp_p
 def test_without_history_everyone_has_an_empty_history(conn) -> None:
     progress = _load(conn, {"file": SOURCES["file"]})
     assert progress.steps == GaVoterFileImporter.PROGRESS_STEPS
-    assert all(p["voting_history"] == [] for p in _people(conn).values())
+    people = _people(conn).values()
+    assert all(p["voting_history"] == [] for p in people)
+    assert all(p["party_ballot_history"] == [] for p in people)
 
 
 def test_filter_restricts_history_to_the_kept_voters(conn) -> None:

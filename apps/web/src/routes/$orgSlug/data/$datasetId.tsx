@@ -81,6 +81,7 @@ const BASE_KIND_LABELS: Record<string, string> = {
   "age-range": "Age",
   "voting-history-count": "Voting history",
   "voting-history-detail": "Voting history",
+  "party-ballot-detail": "Party primary ballot",
   address: "Address",
   phone: "Phone",
   email: "Email",

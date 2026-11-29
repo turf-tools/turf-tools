@@ -121,6 +121,12 @@ GA_MANIFEST = Manifest(
                 label="Voting History Detail",
                 filter_kind="voting-history-detail",
             ),
+            FieldDef(
+                column="party_ballot_history",
+                key="party_ballot_detail",
+                label="Party Primary Ballot",
+                filter_kind="party-ballot-detail",
+            ),
         ],
     ]
 )

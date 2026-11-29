@@ -81,6 +81,28 @@ export type VotingHistoryDetailFilter = {
   elections: string[];
 };
 
+// Party ballot in specific named primaries. Election keys match voting-history
+// detail; the picker shows primary / primary_runoff / presidential_primary only.
+export type PartyBallotDetailFilter = {
+  kind: "party-ballot-detail";
+  key: string;
+  party: "democratic" | "republican" | "non_partisan";
+  mode: "any" | "all";
+  elections: string[];
+};
+
+export const PARTY_BALLOT_PARTY_OPTIONS = [
+  { value: "democratic" as const, label: "Democrat" },
+  { value: "republican" as const, label: "Republican" },
+  { value: "non_partisan" as const, label: "Non-Partisan" },
+];
+
+export const PARTY_BALLOT_ELECTION_TYPES = new Set([
+  "primary",
+  "primary_runoff",
+  "presidential_primary",
+]);
+
 // Single UI element, multiple underlying columns. Each sub-field is
 // optional; compilation AND-joins clauses for whichever are filled.
 export type AddressFilter = {
@@ -161,6 +183,7 @@ export type Filter =
   | DateRangeFilter
   | VotingHistoryCountFilter
   | VotingHistoryDetailFilter
+  | PartyBallotDetailFilter
   | AddressFilter
   | NumberRangeFilter
   | CanvassOutcomeFilter
@@ -194,6 +217,7 @@ export type FilterDef =
   | { kind: "date-range"; key: string; label: string }
   | { kind: "voting-history-count"; key: string; label: string }
   | { kind: "voting-history-detail"; key: string; label: string }
+  | { kind: "party-ballot-detail"; key: string; label: string }
   | { kind: "address"; key: "address"; label: string }
   | { kind: "number-range"; key: string; label: string }
   | {
@@ -271,6 +295,14 @@ export function emptyFilterFor(def: FilterDef): Filter {
   if (def.kind === "household") return { kind: "household", key: "household", building: false };
   if (def.kind === "voting-history-detail")
     return { kind: "voting-history-detail", key: def.key, mode: "any", elections: [] };
+  if (def.kind === "party-ballot-detail")
+    return {
+      kind: "party-ballot-detail",
+      key: def.key,
+      party: "democratic",
+      mode: "any",
+      elections: [],
+    };
   // Voting history count default: "voted in 1+ recent primaries" (single prime).
   return {
     kind: "voting-history-count",
@@ -306,6 +338,7 @@ export function isActiveFilter(f: Filter): boolean {
   if (f.kind === "household") return true;
   if (f.kind === "nested") return f.criteria.steps.length > 0;
   if (f.kind === "voting-history-detail") return f.elections.length > 0;
+  if (f.kind === "party-ballot-detail") return f.elections.length > 0;
   // voting-history-count: active when window and count are non-degenerate.
   return f.windowYears > 0 && f.count >= 0;
 }

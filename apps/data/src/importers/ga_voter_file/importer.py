@@ -28,10 +28,11 @@ from src.importers.ga_voter_file.manifest import GA_MANIFEST
 from src.importers.ga_voter_file.transform import (
     FILTER_EXPRESSIONS,
     ga_last_party_query,
+    ga_party_ballots_query,
     ga_transformation_query,
     ga_votes_query,
 )
-from src.importers.history import group_votes
+from src.importers.history import group_party_ballots, group_votes
 from src.importers.sql import filter_predicate
 from src.importers.streams import check_source_exists
 from src.importers.tabular import load_tabular_to_table
@@ -113,11 +114,18 @@ class GaVoterFileImporter:
         conn.execute(f"CREATE OR REPLACE TABLE {votes_fqn} AS {ga_votes_query(registration_fqn, history_fqn, filter)}")
         grouped_fqn = table_fqn(schema, "voting_history_grouped")
         group_votes(votes_fqn, grouped_fqn, conn)
+        party_ballots_fqn = table_fqn(schema, "party_ballot_votes")
+        conn.execute(
+            f"CREATE OR REPLACE TABLE {party_ballots_fqn} AS "
+            f"{ga_party_ballots_query(registration_fqn, history_fqn, filter)}"
+        )
+        party_ballots_grouped_fqn = table_fqn(schema, "party_ballot_grouped")
+        group_party_ballots(party_ballots_fqn, party_ballots_grouped_fqn, conn)
         party_fqn = table_fqn(schema, "voting_history_party")
         conn.execute(
             f"CREATE OR REPLACE TABLE {party_fqn} AS {ga_last_party_query(registration_fqn, history_fqn, filter)}"
         )
-        query = ga_transformation_query(registration_fqn, grouped_fqn, party_fqn, filter)
+        query = ga_transformation_query(registration_fqn, grouped_fqn, party_fqn, party_ballots_grouped_fqn, filter)
         conn.execute(f"CREATE OR REPLACE TABLE {table_fqn(schema, 'persons_validated')} AS {query}")
         progress.advance()
 

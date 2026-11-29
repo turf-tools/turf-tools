@@ -33,6 +33,9 @@ import {
   type TextMultiFilter,
   type Verb,
   VERB_META,
+  type PartyBallotDetailFilter,
+  PARTY_BALLOT_ELECTION_TYPES,
+  PARTY_BALLOT_PARTY_OPTIONS,
   type VotingHistoryCountFilter,
   type VotingHistoryDetailFilter,
 } from "~/lib/filters";
@@ -90,6 +93,9 @@ export function FilterValueEditor({
       ) : null}
       {filter.kind === "voting-history-detail" && def?.kind === "voting-history-detail" ? (
         <VotingHistoryDetailEditor filter={filter} onChange={onChange} />
+      ) : null}
+      {filter.kind === "party-ballot-detail" && def?.kind === "party-ballot-detail" ? (
+        <PartyBallotDetailEditor filter={filter} onChange={onChange} />
       ) : null}
       {filter.kind === "address" && def?.kind === "address" ? (
         <AddressFilterEditor filter={filter} onChange={onChange} />
@@ -933,6 +939,92 @@ function VotingHistoryDetailEditor({
           </Toggle>
         ))}
       </div>
+    </div>
+  );
+}
+
+function electionTypeFromKey(key: string): string {
+  return key.split("-").slice(1).join("-");
+}
+
+function PartyBallotDetailEditor({
+  filter,
+  onChange,
+}: {
+  filter: PartyBallotDetailFilter;
+  onChange: (next: Filter) => void;
+}) {
+  const { data } = useQuery(electionsQuery());
+  const primaries = useMemo(
+    () =>
+      (data?.elections ?? []).filter((e) =>
+        PARTY_BALLOT_ELECTION_TYPES.has(electionTypeFromKey(e.value)),
+      ),
+    [data],
+  );
+  const toggle = (value: string) => {
+    const next = filter.elections.includes(value)
+      ? filter.elections.filter((v) => v !== value)
+      : [...filter.elections, value];
+    onChange({ ...filter, elections: next });
+  };
+  const radioClass = "aria-pressed:border-muted-foreground data-[state=on]:border-muted-foreground";
+  if (!data) return null;
+  return (
+    <div className="flex flex-col gap-2 text-sm">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="text-muted-foreground">Voted</span>
+        {PARTY_BALLOT_PARTY_OPTIONS.map((opt) => (
+          <Toggle
+            key={opt.value}
+            size="sm"
+            variant="outline"
+            pressed={filter.party === opt.value}
+            onPressedChange={(p) => p && onChange({ ...filter, party: opt.value })}
+            className={radioClass}
+          >
+            {opt.label}
+          </Toggle>
+        ))}
+        <span className="text-muted-foreground">in</span>
+        <Toggle
+          size="sm"
+          variant="outline"
+          pressed={filter.mode === "any"}
+          onPressedChange={(p) => p && onChange({ ...filter, mode: "any" })}
+          className={radioClass}
+        >
+          Any
+        </Toggle>
+        <Toggle
+          size="sm"
+          variant="outline"
+          pressed={filter.mode === "all"}
+          onPressedChange={(p) => p && onChange({ ...filter, mode: "all" })}
+          className={radioClass}
+        >
+          All
+        </Toggle>
+        <span className="text-muted-foreground">of:</span>
+      </div>
+      {primaries.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No primaries in this dataset.</p>
+      ) : (
+        <div className="flex max-h-56 flex-col gap-1.5 overflow-y-auto">
+          {primaries.map((e) => (
+            <Toggle
+              key={e.value}
+              size="sm"
+              variant="outline"
+              pressed={filter.elections.includes(e.value)}
+              onPressedChange={() => toggle(e.value)}
+              className={cn("h-7 w-full shrink-0 justify-start", radioClass)}
+            >
+              {e.label}
+            </Toggle>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
