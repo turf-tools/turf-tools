@@ -241,6 +241,18 @@ def _timestamp_date_sql(col: str) -> str:
     return f"strftime(try_strptime(left({col}, 10), '%Y-%m-%d'), '%Y-%m-%d')"
 
 
+def _place_district_sql(col: str) -> str:
+    """A place-scoped district code (`1-ATLANTA` → `01-ATLANTA`). Numeric codes
+    are padded to two digits; the place name is uppercase without spaces."""
+    cleaned = f"replace(upper({col}), ' ', '')"
+    return (
+        f"CASE WHEN {col} IS NULL THEN NULL "
+        f"WHEN regexp_full_match({cleaned}, '^[0-9]+-[A-Z]+$') "
+        f"THEN lpad(split_part({cleaned}, '-', 1), 2, '0') || '-' || split_part({cleaned}, '-', 2) "
+        f"ELSE {cleaned} END"
+    )
+
+
 def _label_type_sql(label: str) -> str:
     """SQL mapping an `Election Type` label to its canonical type, before the
     month check."""
@@ -356,13 +368,15 @@ SELECT
     {case_from_map(county_key, county_fips)} AS county_fips,
     -- Codes numbered within a county get the county after them, the way the
     -- file writes city council districts (`05-ATLANTA`). Place names are
-    -- uppercase without spaces in all three.
+    -- uppercase without spaces. Municipal school board codes omit the leading
+    -- zero in the file (`1-ATLANTA`); they are stored two-digit like council.
     {county_local_sql("raw.county_precinct", county_key, county_first=False)} AS precinct,
     raw.congressional_district AS congressional_district,
     raw.state_senate_district AS senate_district,
     raw.state_house_district AS house_district,
     {county_local_sql("raw.county_commission_district", county_key, county_first=False)} AS county_commission_district,
     replace(upper(raw.city_council_district), ' ', '') AS city_council_district,
+    {_place_district_sql("raw.municipal_school_board_district")} AS municipal_school_board_district,
     raw.municipality AS municipality,
     coalesce(history.voting_history, CAST([] AS {VOTING_HISTORY_TYPE})) AS voting_history
 FROM {registration_table} AS raw

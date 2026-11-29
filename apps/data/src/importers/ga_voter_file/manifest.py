@@ -82,6 +82,11 @@ GA_MANIFEST = Manifest(
                 label="City Council District",
                 filter_kind="text-multi",
             ),
+            FieldDef(
+                column="municipal_school_board_district",
+                label="Municipal School Board District",
+                filter_kind="text-multi",
+            ),
             FieldDef(column="municipality", label="Municipality", filter_kind="text-multi"),
         ],
         [

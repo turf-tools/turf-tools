@@ -233,6 +233,13 @@ const gaPlaceLocal = (v: string) => {
   return m ? `${m[1]!.toUpperCase()}-${m[2]!.replace(/ /g, "").toUpperCase()}` : v;
 };
 
+// Municipal school board districts are the same shape, but do not have a
+// leading zero (`1-ATLANTA`); store them two-digit like city council to be future-proof.
+const gaMunicipalSchoolBoard = (v: string) => {
+  const m = /^(\d+)\s*[\s-]\s*([a-z][a-z ]*)$/i.exec(v);
+  return m ? `${m[1]!.padStart(2, "0")}-${m[2]!.replace(/ /g, "").toUpperCase()}` : gaPlaceLocal(v);
+};
+
 // Georgia districts are three digits with leading zeros (`058`).
 const gaDistrict = (v: string) => (/^\d{1,2}$/.test(v) ? v.padStart(3, "0") : v);
 
@@ -247,6 +254,7 @@ const NORMALIZERS: Record<string, Record<string, (v: string) => string>> = {
     precinct: gaPlaceLocal,
     county_commission_district: gaPlaceLocal,
     city_council_district: gaPlaceLocal,
+    municipal_school_board_district: gaMunicipalSchoolBoard,
     congressional_district: gaDistrict,
     senate_district: gaDistrict,
     house_district: gaDistrict,
