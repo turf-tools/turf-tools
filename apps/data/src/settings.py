@@ -109,10 +109,7 @@ class Settings(BaseSettings):
     )
     osmium_binary: str = Field(
         default="osmium",
-        description=(
-            "Path to the osmium-tool CLI used for OSM building extraction "
-            "(env: OSMIUM_BINARY). Defaults to `osmium` on PATH."
-        ),
+        description="Path to the osmium-tool CLI used for OSM building extraction.",
     )
 
     quickwit_batch_size: int = Field(
@@ -129,10 +126,7 @@ class Settings(BaseSettings):
     )
     quickwit_binary: str = Field(
         default="quickwit",
-        description=(
-            "Path to the Quickwit CLI binary used for `tool local-ingest` "
-            "(env: QUICKWIT_BINARY). Defaults to `quickwit` on PATH."
-        ),
+        description="Path to the Quickwit CLI binary used for `tool local-ingest`.",
     )
     quickwit_config_path: str = Field(
         default="quickwit/node.yaml",

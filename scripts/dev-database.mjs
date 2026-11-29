@@ -174,8 +174,8 @@ async function cmdClear() {
 }
 
 async function cmdQuickwit() {
-  // Spawn Quickwit directly (not via `sh | grep`) so SIGTERM from concurrently
-  // stops the searcher instead of leaving UDP :7280 held by an orphan.
+  // Quickwit runs as a direct child so a stop signal reaches it; if it hasn't
+  // exited 2s later it gets SIGKILL, so a quick restart finds :7280 free.
   const dataDir = resolve(root, "apps/data");
   mkdirSync(resolve(dataDir, "qwdata"), { recursive: true });
   const env = {
@@ -197,7 +197,6 @@ async function cmdQuickwit() {
       if (stopping || child.killed || child.exitCode != null) return;
       stopping = true;
       child.kill(signal);
-      // Quickwit can ignore a soft stop briefly; escalate so :7280 is freed.
       setTimeout(() => {
         if (child.exitCode == null) child.kill("SIGKILL");
       }, 2000).unref();
