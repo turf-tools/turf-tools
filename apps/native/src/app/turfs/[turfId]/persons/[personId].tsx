@@ -709,7 +709,7 @@ function ScriptContent({
           return (
             <Text
               key={step.scriptStepId}
-              className="font-sans text-lg leading-6"
+              className="font-sans text-lg leading-6 text-foreground dark:text-foreground-dark"
               style={{ fontFamily: "Geist_400Regular_Italic" }}
             >
               {step.text.trim() ? step.text : <Placeholder>Empty text</Placeholder>}
