@@ -10,6 +10,8 @@ export type ImporterSource = {
   formats: string[];
   required: boolean;
   onUpdate: "replace" | "keep" | "add";
+  // Filename served by GET /importers/{name}/sources/{key}/example when set.
+  example?: string | null;
 };
 
 // A source column an import filter may fix a dataset to. Values are the
@@ -23,6 +25,9 @@ export type ImporterSpec = {
   label: string;
   sources: ImporterSource[];
   filters: ImporterFilter[];
+  // Normalized Person column names; when set, unmatched source columns are
+  // offered as custom fields on upload.
+  personColumns?: string[];
 };
 
 export function findImporter(importers: ReadonlyArray<ImporterSpec>, name: string) {

@@ -107,6 +107,8 @@ def test_every_manifest_column_is_in_the_output(importer_cls, sample, conn) -> N
 @samples
 def test_voting_history_uses_the_shared_election_types(importer_cls, sample, conn) -> None:
     _load(importer_cls, sample, conn)
+    if "voting_history" not in _columns(conn, "persons_validated"):
+        return
     people = table_fqn(SCHEMA, "persons_validated")
     types = conn.sql(f"SELECT DISTINCT e.type FROM (SELECT unnest(voting_history) AS e FROM {people})").fetchall()
     assert {t for (t,) in types} <= set(ELECTION_TYPES)

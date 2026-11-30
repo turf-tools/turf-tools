@@ -24,9 +24,13 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING, Any
 
+from pydantic import BaseModel, ConfigDict
+from pydantic.alias_generators import to_camel
+
 from src.dsl.criteria import FieldCatalog, build_field_catalog, person_h_sql, wide_column
 from src.dsl.elections import election_registry
 from src.duckdb import OPERATIONAL_PG_ALIAS, attach_operational_postgres, heal_stale_attach
+from src.models import quote_ident
 from src.settings import get_settings
 from src.tables import (
     NoActiveDatasetError,
@@ -39,6 +43,18 @@ from src.timing import timed
 
 if TYPE_CHECKING:
     import duckdb
+
+
+class CustomColumnMapping(BaseModel):
+    """One unmatched source column → custom field, as the import form sends it."""
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
+    # Normalized column name as stored on `persons_raw` (`raw_column_name`).
+    source_column: str
+    label: str
+    field_type: str
+
 
 # Dataset-scoped custom-field tables live in the catalog's default schema.
 _SCHEMA = "main"
@@ -327,12 +343,11 @@ def _catalog_for(conn: duckdb.DuckDBPyConnection, version: ResolvedVersion) -> F
     )
 
 
-def load_upload_table(conn: duckdb.DuckDBPyConnection, path: str) -> list[str]:
-    """Load an uploaded file into the `_upload` temp table and return its
-    column names. Format by magic bytes: parquet ("PAR1") or CSV (header row
-    required, all_varchar so ids keep leading zeros). The single parser for
-    both the inspect and append endpoints — one place for format logic and
-    errors."""
+def list_upload_columns(conn: duckdb.DuckDBPyConnection, path: str) -> list[str]:
+    """Load a tabular upload into `_upload` and return its column names.
+    Format by magic bytes: parquet ("PAR1") or CSV (header row required,
+    all_varchar so ids keep leading zeros). Shared by append inspect (two
+    columns) and import inspect (any width)."""
     with open(path, "rb") as f:
         magic = f.read(4)
     if magic == b"PAR1":
@@ -345,6 +360,12 @@ def load_upload_table(conn: duckdb.DuckDBPyConnection, path: str) -> list[str]:
     cols = [r[0] for r in conn.execute("DESCRIBE _upload").fetchall()]
     if not cols:
         raise ValueError("Uploaded file has no columns.")
+    return cols
+
+
+def load_upload_table(conn: duckdb.DuckDBPyConnection, path: str) -> list[str]:
+    """Load an append file into `_upload` and return its two column names."""
+    cols = list_upload_columns(conn, path)
     if len(cols) != 2:
         raise ValueError(f"File has {len(cols)} column{'' if len(cols) == 1 else 's'}, must have two (IDs and values).")
     return cols
@@ -579,3 +600,161 @@ def _matched_count(conn: duckdb.DuckDBPyConnection, dataset_slug: str) -> int | 
         """
     ).fetchone()
     return matched[0] if matched else 0
+
+
+def ingest_custom_columns(
+    conn: duckdb.DuckDBPyConnection,
+    *,
+    dataset_id: str,
+    dataset_slug: str,
+    upload_id: str,
+    table: str,
+    mappings: list[CustomColumnMapping],
+    persons_table: str | None = None,
+) -> list[str]:
+    """Turn mapped columns on `table` (a persons_raw with extras) into custom
+    fields. Each mapping is validated and written like a single-field append
+    (merge into an existing same-label field). When `persons_table` is set,
+    only ids present there are written (the import filter's survivors).
+    Returns the labels written. Raises ValueError with a user-facing message
+    on validation failure."""
+    if not mappings:
+        return []
+    attach_operational_postgres(conn, get_settings())
+    table_columns = {row[0] for row in conn.execute(f"DESCRIBE {table}").fetchall()}
+    if "external_id" not in table_columns:
+        raise ValueError("The import table is missing external_id.")
+
+    seen_labels: set[str] = set()
+    resolved: list[tuple[str, str, str]] = []  # source_column, label, field_type
+    for mapping in mappings:
+        source = mapping.source_column.strip()
+        if not source or source not in table_columns:
+            raise ValueError(f"Custom column {mapping.source_column!r} is not in the import file.")
+        if mapping.field_type not in _FIELD_TYPES:
+            raise ValueError(f"Unknown field type {mapping.field_type!r}.")
+        label = mapping.label.strip() or source
+        if not label:
+            raise ValueError("Each custom column needs a field name.")
+        key = label.lower()
+        if key in seen_labels:
+            raise ValueError(f'Custom column label "{label}" is used more than once.')
+        seen_labels.add(key)
+        existing = conn.execute(
+            f"""
+            SELECT field_type FROM {OPERATIONAL_PG_ALIAS}.app.custom_fields
+            WHERE dataset_id = ?::UUID AND lower(label) = lower(?)
+            """,
+            [dataset_id, label],
+        ).fetchone()
+        if existing is not None and existing[0] != mapping.field_type:
+            raise ValueError(
+                f'A field named "{label}" already exists with a different type. '
+                "Rename this column's field name, or clear the existing field first."
+            )
+        resolved.append((source, label, mapping.field_type))
+
+    labels_written: list[str] = []
+    for source, label, field_type in resolved:
+        _rows_from_table_column(conn, table, source, label, field_type, persons_table)
+        row = conn.execute("SELECT count(DISTINCT external_id) FROM _rows").fetchone()
+        if not row or row[0] == 0:
+            # Column present but entirely blank — skip rather than fail the import.
+            continue
+        _validate_rows_type(conn, field_type, row[0])
+        _upsert_registry(conn, dataset_id, field_type)
+        conn.execute(
+            f"""
+            CREATE OR REPLACE TEMP TABLE _rows_ids AS
+            SELECT r.external_id, f.custom_field_id::VARCHAR AS field_id, r.value
+            FROM _rows r
+            JOIN {OPERATIONAL_PG_ALIAS}.app.custom_fields f
+                ON f.label = r.label AND f.dataset_id = ?::UUID
+            """,
+            [dataset_id],
+        )
+        ensure_custom_fields_table(conn, dataset_slug)
+        _values_table_cache.pop(dataset_slug, None)
+        values_table = custom_fields_fqn(dataset_slug)
+        conn.execute("BEGIN TRANSACTION")
+        try:
+            conn.execute(
+                f"""
+                DELETE FROM {values_table}
+                WHERE field_id IN (SELECT DISTINCT field_id FROM _rows_ids)
+                  AND external_id IN (SELECT external_id FROM _rows_ids)
+                """
+            )
+            conn.execute(
+                f"INSERT INTO {values_table} SELECT external_id, field_id, value, ? FROM _rows_ids",
+                [upload_id],
+            )
+            conn.execute("COMMIT")
+        except Exception:
+            conn.execute("ROLLBACK")
+            raise
+        labels_written.append(label)
+
+    if labels_written:
+        sync_registry(conn, dataset_slug)
+        rebuild_custom_wide(conn, dataset_slug)
+    return labels_written
+
+
+def _rows_from_table_column(
+    conn: duckdb.DuckDBPyConnection,
+    table: str,
+    source_column: str,
+    label: str,
+    field_type: str,
+    persons_table: str | None,
+) -> None:
+    """Normalize one persons_raw column into `_rows` (external_id, label, value)."""
+    col = quote_ident(source_column)
+    agg = "string_agg({0}, ',')" if field_type == "enum_multi" else "max({0})"
+    value_expr = f"trim(CAST({col} AS VARCHAR))"
+    scope = (
+        f"AND trim(CAST(external_id AS VARCHAR)) IN (SELECT external_id FROM {persons_table})" if persons_table else ""
+    )
+    conn.execute(
+        f"""
+        CREATE OR REPLACE TEMP TABLE _rows AS
+        SELECT trim(CAST(external_id AS VARCHAR)) AS external_id, ? AS label,
+            {agg.format(value_expr)} AS value
+        FROM {table}
+        WHERE trim(CAST(external_id AS VARCHAR)) <> ''
+          AND {col} IS NOT NULL AND {value_expr} <> ''
+          {scope}
+        GROUP BY trim(CAST(external_id AS VARCHAR))
+        """,
+        [label],
+    )
+    if field_type == "enum_multi":
+        conn.execute(
+            """
+            CREATE OR REPLACE TEMP TABLE _rows AS
+            SELECT DISTINCT r.external_id, r.label, trim(part) AS value
+            FROM _rows r, unnest(string_split(r.value, ',')) AS t(part)
+            WHERE trim(part) <> ''
+            """
+        )
+
+
+def _validate_rows_type(conn: duckdb.DuckDBPyConnection, field_type: str, row_count: int) -> None:
+    """Same typed-value checks `parse_upload` applies after normalizing `_rows`."""
+    if field_type in ("number", "date"):
+        cast = "DOUBLE" if field_type == "number" else "DATE"
+        bad = conn.execute(
+            f"SELECT count(*), any_value(value) FROM _rows WHERE try_cast(value AS {cast}) IS NULL"
+        ).fetchone()
+        if bad and bad[0] > 0:
+            kind = "numbers" if field_type == "number" else "dates (expected YYYY-MM-DD)"
+            raise ValueError(f'{bad[0]} of {row_count} values aren\'t {kind} — e.g. "{bad[1]}".')
+    if field_type in _PICKER_TYPES:
+        distinct = conn.execute("SELECT count(DISTINCT value) FROM _rows").fetchone()[0]
+        if distinct > _ENUM_VALUES_CAP:
+            raise ValueError(
+                f"{distinct} distinct values is too many for a Category field "
+                f"(max {_ENUM_VALUES_CAP}). Use Code to match whole values "
+                f"(like districts), or Text to search within them (like names)."
+            )

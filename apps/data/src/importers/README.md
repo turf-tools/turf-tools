@@ -29,6 +29,10 @@ The Division of Elections' monthly voter extract, laid out per its "Voter Extrac
 
 Members are found by name inside each zip, so the zips' own filenames don't matter. Quoting is off (stray `"` appear in names and addresses). Voters who requested a public-records exemption are dropped on read: their protected fields are all `*`. History joins on voter ID alone, because a history row records the county the voter lived in at the time. Only counted ballots become history (codes A, E, Y); `OTH` elections (local, municipal, special) get the `other` type. A `GEN` off November of an even year is a special election and a `PRI` off August of an even year a special primary. History is keyed by date, and records no primary ballot's party. Precincts are only unique within a county, so they're stored county-prefixed (`DAD-135`).
 
+### Generic CSV (`generic_csv`)
+
+A CSV or parquet whose column names are already the Person fields (`external_id`, `first_name`, `address_line_1`, `city`, `state`, `zip5`, …). Case doesn't matter. Required Person columns must be present; optional ones (`middle_name`, `zip4`, `county_fips`, …) may be omitted. Any other columns become custom fields: the import form inspects the file and asks for a name and type per column (same controls as Append). There is no voter history. An example file is served from `GET /importers/generic_csv/sources/file/example` (and linked from the import form).
+
 ### Georgia Voter File (`ga_voter_file`)
 
 The Secretary of State's ordered voter list (county extracts and the statewide file), a quoted CSV with a header row, plus the free per-election voter-history files from [mvp.sos.ga.gov](https://mvp.sos.ga.gov/s/voter-history-files). The 53 voter-list fields are in `ga_voter_file/decode.py`. Accepted formats are:

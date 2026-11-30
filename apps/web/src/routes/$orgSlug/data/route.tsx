@@ -22,6 +22,14 @@ import { Input } from "~/components/input";
 import { Rail, useShowArchived } from "~/components/rail";
 import { formatBytes } from "~/lib/format";
 import {
+  customColumnsFromHeaders,
+  customColumnsPayload,
+  FIELD_TYPE_HELP,
+  FIELD_TYPE_OPTIONS,
+  inspectTabularColumns,
+  type CustomColumnMapping,
+} from "~/lib/custom-fields";
+import {
   cleanSources,
   fileFormatError,
   findImporter,
@@ -39,6 +47,7 @@ import { useDialogMutation } from "~/lib/use-dialog-mutation";
 import { useFadeOnce } from "~/lib/use-fade-once";
 import { cn } from "~/lib/utils";
 import { client } from "~/rpc/client";
+import type { CustomFieldType } from "@turf-tools/db/schema";
 
 export const Route = createFileRoute("/$orgSlug/data")({
   loader: ({ context: { queryClient } }) =>
@@ -254,6 +263,7 @@ function CreateDatasetDialog({
     setError(null);
     setSources((all) => ({ ...all, [key]: value }));
   });
+  const [customColumns, setCustomColumns] = useState<CustomColumnMapping[]>([]);
   // Optional fixed slice, like type: a field of the selected importer plus the
   // values to keep, as the file's own codes in comma-separated text, parsed on
   // submit.
@@ -269,6 +279,7 @@ function CreateDatasetDialog({
       setName("");
       setImporterName(null);
       setSources({});
+      setCustomColumns([]);
       setFilterColumn(null);
       setFilterText("");
       setError(null);
@@ -284,6 +295,7 @@ function CreateDatasetDialog({
       setImporterName(next);
       uploads.discard();
       setSources({});
+      setCustomColumns([]);
       setFilterColumn(null);
       setFilterText("");
     },
@@ -309,6 +321,7 @@ function CreateDatasetDialog({
         importer: importerName!,
         sources: cleanSources(sources),
         importFilter,
+        customColumns: customColumns.length ? customColumnsPayload(customColumns) : null,
       }),
     onSuccess: (res) => {
       uploads.release();
@@ -339,7 +352,7 @@ function CreateDatasetDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
         <DialogTitle>Import dataset</DialogTitle>
         <DialogDescription>
           Import a source file as a new dataset. Dataset type is fixed after creation, as are any
@@ -403,6 +416,7 @@ function CreateDatasetDialog({
           {importer ? (
             <>
               <SourceInputs
+                orgSlug={orgSlug}
                 importer={importer}
                 sources={sources}
                 onChange={(next) => {
@@ -410,6 +424,9 @@ function CreateDatasetDialog({
                   setSources(next);
                 }}
                 uploads={uploads}
+                customColumns={customColumns}
+                onCustomColumnsChange={setCustomColumns}
+                onInspectError={setError}
                 disabled={pending}
               />
               {importer.filters.length > 0 ? (
@@ -470,19 +487,29 @@ function CreateDatasetDialog({
 // One line per file the importer reads: a link, or a file uploaded from here.
 // Shared by create and the dataset page's update, where the importer is fixed.
 // `base` is the version an Update builds on (null on a first import), which
-// lets a source it keeps or adds to stay blank.
+// lets a source it keeps or adds to stay blank. When the importer declares
+// `personColumns`, a picked people file is inspected and unmatched columns
+// render as custom-field mappings (label + type), same shape as Append.
 export function SourceInputs({
+  orgSlug,
   importer,
   sources,
   onChange,
   uploads,
+  customColumns = [],
+  onCustomColumnsChange,
+  onInspectError,
   disabled,
   base = null,
 }: {
+  orgSlug: string;
   importer: ImporterSpec;
   sources: Record<string, string>;
   onChange: (sources: Record<string, string>) => void;
   uploads: SourceUploads;
+  customColumns?: CustomColumnMapping[];
+  onCustomColumnsChange?: (columns: CustomColumnMapping[]) => void;
+  onInspectError?: (message: string | null) => void;
   disabled: boolean;
   base?: number | null;
 }) {
@@ -491,90 +518,232 @@ export function SourceInputs({
   const [rejected, setRejected] = useState<Record<string, string>>({});
   const reject = (key: string, message: string | null) =>
     setRejected(({ [key]: _, ...rest }) => (message ? { ...rest, [key]: message } : rest));
-  return importer.sources.map((source) => {
-    const value = sources[source.key] ?? "";
-    const upload = uploads.uploads[source.key];
-    const uploaded = parseUploadSource(value);
-    const hint = updateHint(source, base);
-    const help = sourceHelp(source);
-    const error = upload?.error ?? rejected[source.key];
-    const clear = () => {
-      void uploads.cancel(source.key);
-      onChange({ ...sources, [source.key]: "" });
-    };
-    return (
-      <div key={source.key} className="flex flex-col gap-1.5">
-        <label className="text-sm text-muted-foreground">
-          {source.label}
-          {source.required && hint == null ? null : (
-            <span className="text-muted-foreground"> (optional)</span>
-          )}
-        </label>
-        <div className="flex gap-1.5">
-          {upload ? (
-            <UploadProgress upload={upload} />
-          ) : uploaded ? (
-            <SourceBox>
-              <FileIcon />
-              <span className="truncate">{uploaded.filename}</span>
-            </SourceBox>
-          ) : (
-            <Input
-              value={value}
-              onChange={(e) => {
-                reject(source.key, null);
-                onChange({ ...sources, [source.key]: e.target.value });
-              }}
-              placeholder="https://..."
-              disabled={disabled}
-            />
-          )}
-          {upload?.error && upload.canRetry ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="icon-lg"
-              aria-label="Retry upload"
-              onClick={() => uploads.retry(source.key)}
-            >
-              <Icon name="rotate-cw" className="size-3.5" />
-            </Button>
-          ) : null}
-          {upload || uploaded ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="icon-lg"
-              aria-label={upload && !upload.error ? "Cancel upload" : "Remove file"}
-              disabled={disabled}
-              onClick={clear}
-            >
-              <Icon name="x" className="size-3.5" />
-            </Button>
-          ) : (
-            <UploadButton
-              accept={source.formats.join(",")}
-              disabled={disabled}
-              onPick={(file) => {
-                const message = fileFormatError(source, file.name);
-                reject(source.key, message);
-                if (message) return;
-                onChange({ ...sources, [source.key]: "" });
-                uploads.start(source.key, file);
-              }}
-            />
-          )}
-        </div>
-        {error ? (
-          <DialogError error={error} />
-        ) : (
-          <span className="text-sm text-muted-foreground italic">
-            {hint ? `${help}, ${hint}` : help}
-          </span>
-        )}
+  const personColumns = importer.personColumns ?? [];
+  const mapsCustom = personColumns.length > 0 && onCustomColumnsChange != null;
+  // Latest pick wins: a slower inspection of an earlier pick is dropped.
+  const pickRef = useRef(0);
+
+  const clearCustom = () => onCustomColumnsChange?.([]);
+
+  const inspectPeopleFile = (file: File | null) => {
+    if (!mapsCustom) return;
+    const pick = ++pickRef.current;
+    if (!file) {
+      clearCustom();
+      return;
+    }
+    inspectTabularColumns(orgSlug, file)
+      .then((headers) => {
+        if (pick !== pickRef.current) return;
+        onInspectError?.(null);
+        onCustomColumnsChange(customColumnsFromHeaders(headers, personColumns, customColumns));
+      })
+      .catch((err: Error) => {
+        if (pick !== pickRef.current) return;
+        clearCustom();
+        onInspectError?.(err.message);
+      });
+  };
+
+  return (
+    <>
+      {importer.sources.map((source) => {
+        const value = sources[source.key] ?? "";
+        const upload = uploads.uploads[source.key];
+        const uploaded = parseUploadSource(value);
+        const hint = updateHint(source, base);
+        const help = sourceHelp(source);
+        const error = upload?.error ?? rejected[source.key];
+        const clear = () => {
+          void uploads.cancel(source.key);
+          onChange({ ...sources, [source.key]: "" });
+          if (mapsCustom) inspectPeopleFile(null);
+        };
+        return (
+          <div key={source.key} className="flex flex-col gap-1.5">
+            <label className="text-sm text-muted-foreground">
+              {source.label}
+              {source.required && hint == null ? null : (
+                <span className="text-muted-foreground"> (optional)</span>
+              )}
+            </label>
+            <div className="flex gap-1.5">
+              {upload ? (
+                <UploadProgress upload={upload} />
+              ) : uploaded ? (
+                <SourceBox>
+                  <FileIcon />
+                  <span className="truncate">{uploaded.filename}</span>
+                </SourceBox>
+              ) : (
+                <Input
+                  value={value}
+                  onChange={(e) => {
+                    reject(source.key, null);
+                    onChange({ ...sources, [source.key]: e.target.value });
+                  }}
+                  placeholder="https://..."
+                  disabled={disabled}
+                />
+              )}
+              {upload?.error && upload.canRetry ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon-lg"
+                  aria-label="Retry upload"
+                  onClick={() => uploads.retry(source.key)}
+                >
+                  <Icon name="rotate-cw" className="size-3.5" />
+                </Button>
+              ) : null}
+              {upload || uploaded ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon-lg"
+                  aria-label={upload && !upload.error ? "Cancel upload" : "Remove file"}
+                  disabled={disabled}
+                  onClick={clear}
+                >
+                  <Icon name="x" className="size-3.5" />
+                </Button>
+              ) : (
+                <UploadButton
+                  accept={source.formats.join(",")}
+                  disabled={disabled}
+                  onPick={(file) => {
+                    const message = fileFormatError(source, file.name);
+                    reject(source.key, message);
+                    if (message) return;
+                    onChange({ ...sources, [source.key]: "" });
+                    uploads.start(source.key, file);
+                    // Generic CSV has one people source; inspect that file for extras.
+                    if (mapsCustom) inspectPeopleFile(file);
+                  }}
+                />
+              )}
+            </div>
+            {error ? (
+              <DialogError error={error} />
+            ) : (
+              <span className="text-sm text-muted-foreground italic">
+                {hint ? `${help}, ${hint}` : help}
+                {source.example ? (
+                  <>
+                    {" · "}
+                    <a
+                      href={`/api/web/${orgSlug}/importer-example?importer=${encodeURIComponent(importer.name)}&source=${encodeURIComponent(source.key)}`}
+                      className="text-foreground underline-offset-2 hover:underline not-italic"
+                    >
+                      Download example
+                    </a>
+                  </>
+                ) : null}
+              </span>
+            )}
+          </div>
+        );
+      })}
+      {mapsCustom && customColumns.length > 0 ? (
+        <CustomColumnsMapper
+          columns={customColumns}
+          onChange={onCustomColumnsChange}
+          disabled={disabled}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function CustomColumnsMapper({
+  columns,
+  onChange,
+  disabled,
+}: {
+  columns: CustomColumnMapping[];
+  onChange: (columns: CustomColumnMapping[]) => void;
+  disabled: boolean;
+}) {
+  const update = (index: number, patch: Partial<CustomColumnMapping>) => {
+    onChange(columns.map((c, i) => (i === index ? { ...c, ...patch } : c)));
+  };
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-0.5">
+        <label className="text-sm font-medium">Custom columns</label>
+        <span className="text-sm text-muted-foreground italic">
+          Columns that don&apos;t match Person fields become custom fields. Set a name and type for
+          each, like Append.
+        </span>
       </div>
-    );
-  });
+      {columns.map((col, i) => (
+        <div
+          key={col.sourceColumn}
+          className="flex flex-col gap-2 rounded-md border border-border p-3"
+        >
+          <div className="flex flex-col gap-1.5">
+            <label className="text-sm text-muted-foreground">Source name</label>
+            <span className="w-fit max-w-full truncate rounded-md bg-muted px-2.5 py-1 text-sm">
+              {col.sourceHeader}
+            </span>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <label className="text-sm text-muted-foreground">Field name</label>
+            <Input
+              value={col.label}
+              onChange={(e) => update(i, { label: e.target.value })}
+              placeholder={col.sourceHeader}
+              disabled={disabled}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <label className="text-sm text-muted-foreground">Type</label>
+            <ChoiceButtons
+              options={FIELD_TYPE_OPTIONS}
+              value={col.fieldType}
+              onChange={(fieldType: CustomFieldType) => update(i, { fieldType })}
+              disabled={disabled}
+            />
+            <span className="text-sm text-muted-foreground italic">
+              {FIELD_TYPE_HELP[col.fieldType]}
+            </span>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ChoiceButtons<T extends string>({
+  options,
+  value,
+  onChange,
+  disabled,
+}: {
+  options: ReadonlyArray<{ value: T; label: string }>;
+  value: T;
+  onChange: (value: T) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {options.map((o) => (
+        <button
+          type="button"
+          key={o.value}
+          onClick={() => onChange(o.value)}
+          disabled={disabled}
+          className={cn(
+            "rounded-md border border-border px-2.5 py-1 text-sm disabled:cursor-not-allowed enabled:active:translate-y-px",
+            value === o.value ? "bg-foreground/10" : "bg-background enabled:hover:bg-muted",
+          )}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 // A box the height of an input, holding a file in place of a link.
