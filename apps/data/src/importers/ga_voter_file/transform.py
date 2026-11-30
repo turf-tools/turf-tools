@@ -203,17 +203,23 @@ GA_LAST_PARTIES: dict[str, str] = {
 
 # History `Election Type` → canonical type, matched after uppercasing,
 # collapsing hyphens and runs of spaces, and reading `RUN OFF` as `RUNOFF`.
-# Unlisted labels are `other`.
+# Keys are that normalized form (`NON-PARTISAN` → `NON PARTISAN`). Unlisted
+# labels are `other`.
 GA_ELECTION_TYPES: dict[str, str] = {
     "GENERAL": "general",
     "GENERAL PRIMARY": "primary",
     "GENERAL PRIMARY RUNOFF": "primary_runoff",
     "GENERAL ELECTION RUNOFF": "general_runoff",
     "PRESIDENTIAL PREFERENCE PRIMARY": "presidential_primary",
+    "PPP": "presidential_primary",
     "SPECIAL ELECTION": "special",
     "SPECIAL ELECTION RUNOFF": "special",
     "SPECIAL PRIMARY": "special",
     "SPECIAL PRIMARY RUNOFF": "special",
+    "SPECIAL/NON PARTISAN": "special",
+    "NON PARTISAN": "other",
+    "RECALL": "other",
+    "STATEWIDE": "other",
 }
 
 # The label describes the contest on the voter's ballot, so a special election
@@ -222,13 +228,21 @@ GA_ELECTION_TYPES: dict[str, str] = {
 # a special election.
 _GENERAL_MONTHS: dict[str, tuple[int, ...]] = {"general": (11,), "general_runoff": (12, 1)}
 
-# History `Ballot Style` → canonical voting method. Unlisted styles are `other`.
+# History `Ballot Style` → canonical voting method, matched after uppercasing.
+# Unlisted styles are `other`.
 GA_VOTING_METHODS: dict[str, str] = {
     "ELECTION DAY (BMD)": "poll_site",
     "ELECTION DAY (PROVISIONAL)": "poll_site",
+    "IN PERSON": "early_voting",
+    "REGULAR": "poll_site",
+    "MUNICIPAL PAPER BALLOT ELECTIONS": "poll_site",
     "EARLY IN-PERSON": "early_voting",
+    "EARLY": "early_voting",
     "ABSENTEE BY MAIL": "absentee",
+    "ABSENTEE": "absentee",
+    "MAIL IN": "absentee",
     "ELECTRONIC BALLOT DELIVERY": "absentee",
+    "IN ELECTRONICALLY": "absentee",
 }
 
 # Filter columns whose raw text isn't compared as-is: a ZIP may be ZIP+4, so
