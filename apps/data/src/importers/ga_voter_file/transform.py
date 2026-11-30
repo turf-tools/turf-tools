@@ -233,7 +233,7 @@ _GENERAL_MONTHS: dict[str, tuple[int, ...]] = {"general": (11,), "general_runoff
 GA_VOTING_METHODS: dict[str, str] = {
     "ELECTION DAY (BMD)": "poll_site",
     "ELECTION DAY (PROVISIONAL)": "poll_site",
-    "IN PERSON": "poll_site",
+    "IN PERSON": "early_voting",
     "REGULAR": "poll_site",
     "MUNICIPAL PAPER BALLOT ELECTIONS": "poll_site",
     "EARLY IN-PERSON": "early_voting",
