@@ -97,7 +97,10 @@ export default function TurfListScreen() {
       Alert.alert("No one left", "You have completed the turf! There's no one left to canvass.");
       return;
     }
-    router.push(`/turfs/${turfId}/persons/${nextPerson.personId}`);
+    router.push({
+      pathname: "/turfs/[turfId]/persons/[personId]",
+      params: { turfId, personId: nextPerson.personId },
+    });
   }, [indexes, allResults, turfId]);
 
   const handleStubPress = useCallback((action: string) => {
@@ -164,7 +167,10 @@ export default function TurfListScreen() {
 
   const openBuilding = useCallback(
     (buildingId: string) => {
-      router.push(`/turfs/${turfId}/buildings/${buildingId}`);
+      router.push({
+        pathname: "/turfs/[turfId]/buildings/[buildingId]",
+        params: { turfId, buildingId },
+      });
     },
     [turfId],
   );

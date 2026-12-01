@@ -77,7 +77,10 @@ export default function BuildingScreen() {
     const personsInBuilding = building.doors.flatMap((d) => d.persons);
     const nextInBuilding = personsInBuilding.find((p) => !isRecorded(allResults, p.personId));
     if (nextInBuilding) {
-      router.push(`/turfs/${turfId}/persons/${nextInBuilding.personId}`);
+      router.push({
+        pathname: "/turfs/[turfId]/persons/[personId]",
+        params: { turfId, personId: nextInBuilding.personId },
+      });
       return;
     }
     const nextBuilding = findNextBuilding(indexes?.buildingsInOrder ?? [], buildingId, (b) =>
@@ -96,7 +99,10 @@ export default function BuildingScreen() {
             {
               text: "Next building",
               onPress: () =>
-                router.replace(`/turfs/${turfId}/buildings/${nextBuilding.buildingId}`),
+                router.replace({
+                  pathname: "/turfs/[turfId]/buildings/[buildingId]",
+                  params: { turfId, buildingId: nextBuilding.buildingId },
+                }),
             },
           ]
         : []),
@@ -194,7 +200,10 @@ function PersonRow({
   const fullName = formatPersonName(person);
 
   const onPress = () => {
-    router.push(`/turfs/${turfId}/persons/${person.personId}`);
+    router.push({
+      pathname: "/turfs/[turfId]/persons/[personId]",
+      params: { turfId, personId: person.personId },
+    });
   };
 
   const markNotHome = useCallback(() => {
