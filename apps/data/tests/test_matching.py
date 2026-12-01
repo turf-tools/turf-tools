@@ -183,6 +183,42 @@ class TestPersonsDecomposed:
         ).fetchone()
         assert row == (12, "34-", "even")
 
+    @pytest.mark.parametrize(
+        ("address", "expected"),
+        [
+            ("243B EDGEWATER PARK", (243, "", "B", "odd")),
+            ("1065b SNYDER ST NW", (1065, "", "B", "odd")),
+            ("135-25A 87 AVE", (25, "135-", "A", "odd")),
+            ("123 BROADWAY", (123, "", "", "odd")),
+        ],
+    )
+    def test_letter_suffix_parses(self, synth, address, expected):
+        """A letter right after the number is its suffix; the number alone
+        drives range matching."""
+        conn, validated, _ = synth
+        _insert_validated(conn, "v1", address)
+        ref = matching.persons_decomposed(
+            persons_validated=validated,
+            schema=ORG,
+            conn=conn,
+        )
+        row = conn.execute(
+            f"SELECT house_number, house_num_prefix, house_num_suffix, number_type FROM {ref.fqn} "
+            "WHERE external_id = 'v1'"
+        ).fetchone()
+        assert row == expected
+
+    def test_two_letters_after_a_number_stay_unparsed(self, synth):
+        """`12TH ST` has no house number; it isn't read as house 12."""
+        conn, validated, _ = synth
+        _insert_validated(conn, "v1", "12TH ST")
+        ref = matching.persons_decomposed(
+            persons_validated=validated,
+            schema=ORG,
+            conn=conn,
+        )
+        assert conn.execute(f"SELECT count(*) FROM {ref.fqn}").fetchone()[0] == 0
+
     def test_half_code_carries_through(self, synth):
         conn, validated, _ = synth
         _insert_validated(conn, "v1", "47 BROADWAY", half_code="1/2")

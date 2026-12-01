@@ -204,8 +204,11 @@ The voter ↔ TIGER blockface step. Produces the highest-scoring blockface
 per voter; coordinate assignment is downstream in `geocode`.
 
 - `persons_decomposed` — parse `address_line_1` into house number,
-  prefix, half_code, street tokens. Tokens have `STREET_REWRITES`
-  applied before tokenization (see "Street-name handling").
+  prefix, letter suffix (`243B` → 243 + `B`; one letter only, so `12TH`
+  stays a street word), half_code, street tokens. Range matching reads
+  the number alone; the suffix keeps OSM lookups and building identity
+  exact. Tokens have `STREET_REWRITES` applied before tokenization (see
+  "Street-name handling").
 - `persons_candidates` — for each voter, find every TIGER blockface
   where the zip/parity/prefix/range matches, the token overlap
   clears the "≥ 2 total + ≥ 1 distinctive" bar, and the street numbers
@@ -246,7 +249,7 @@ The actual coordinate-assignment step. Two paths, mutually exclusive
    (or use the OSM centroid directly when the projection clamps or the
    building is inside a residential complex). The rank-based fallback
    partitions by `(tiger_line_id, side)` and orders by `(prefix,
-house_number, half_code)` so voters across multiple address ranges on
+house_number, suffix, half_code)` so voters across multiple address ranges on
    the same physical TIGER line get distinct ranks, running from the end
    where the side's TIGER range starts. A 1D shove keeps distinct
    buildings on the same blockface ≥ 4 m apart.
@@ -347,13 +350,13 @@ Everything lives in `src/addressing.py`.
 SQL helpers — each is a function returning a SQL fragment that callers
 embed in their own queries:
 
-| Helper                                          | Purpose                                                                                                 |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `street_rewrite_sql(col)`                       | Apply phrase-level `STREET_REWRITES` rewrites before tokenizing (e.g. `fdr` → `f d r`).                 |
-| `tokenize_street_sql(col)`                      | Produce a sorted, deduped, lowercase-alphanumeric token array.                                          |
-| `canonical_key_sql(tokens)`                     | Sort + `\|`-join an (expanded) token array into a join-key string.                                      |
-| `housenumber_norm_sql(col)`                     | Normalize a house number: strip leading zeros after `^` or `-`, then strip hyphens. Used as a join key. |
-| `housenumber_display_sql(prefix, number, half)` | Assemble the human-readable house-number string.                                                        |
+| Helper                                                  | Purpose                                                                                                                                                                            |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `street_rewrite_sql(col)`                               | Apply phrase-level `STREET_REWRITES` rewrites before tokenizing (e.g. `fdr` → `f d r`).                                                                                            |
+| `tokenize_street_sql(col)`                              | Produce a sorted, deduped, lowercase-alphanumeric token array.                                                                                                                     |
+| `canonical_key_sql(tokens)`                             | Sort + `\|`-join an (expanded) token array into a join-key string.                                                                                                                 |
+| `housenumber_norm_sql(col)`                             | Normalize a house number: strip leading zeros after `^` or `-`, strip hyphens, then join a trailing letter to its number and capitalize it (`493 a` → `493A`). Used as a join key. |
+| `housenumber_display_sql(prefix, number, suffix, half)` | Assemble the human-readable house-number string (`72-34`, `243B`, `47 1/2`).                                                                                                       |
 
 Lookup tables backing them:
 

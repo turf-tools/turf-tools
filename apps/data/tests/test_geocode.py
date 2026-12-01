@@ -44,6 +44,7 @@ def _create_persons_decomposed(conn) -> TableRef:
             external_id        VARCHAR,
             house_number       INTEGER,
             house_num_prefix   VARCHAR,
+            house_num_suffix   VARCHAR,
             half_code          VARCHAR,
             street_name_raw    VARCHAR,
             street_name_tokens VARCHAR[],
@@ -193,12 +194,12 @@ def synth(dual_conn):
     return dual_conn, pd, pbm, bf, obl, tokens
 
 
-def _insert_decomposed(conn, eid, hn, street, zip5="10001", prefix="", half_code=""):
+def _insert_decomposed(conn, eid, hn, street, zip5="10001", prefix="", half_code="", suffix=""):
     toks = _tokens(conn, street)
     nt = "odd" if hn % 2 == 1 else "even"
     conn.execute(
-        f"INSERT INTO {table_fqn(ORG, 'persons_decomposed')} VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-        [eid, hn, prefix, half_code, street, toks, nt, zip5],
+        f"INSERT INTO {table_fqn(ORG, 'persons_decomposed')} VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [eid, hn, prefix, suffix, half_code, street, toks, nt, zip5],
     )
 
 
@@ -340,6 +341,20 @@ class TestRefinedPositionsBranches:
         assert row[0] == "osm_matched"
         # Coords land on/near the blockface (latitude ≈ 40.75 +/- offset).
         assert abs(row[1] - 40.75) < 0.001
+
+    @pytest.mark.parametrize(("suffix", "expected_source"), [("B", "osm_complex"), ("", "tiger_only")])
+    def test_letter_suffix_matches_only_its_osm_building(self, synth, suffix, expected_source):
+        """243B finds OSM's 243B (stored by OSM as `243 B`); plain 243 doesn't."""
+        conn, pd, pbm, bf, obl, _ = synth
+        _insert_decomposed(conn, "v1", 243, "WEST 42 STREET", suffix=suffix)
+        _insert_best_match(conn, "v1", "T1:left", "West 42 Street", 243, from_hn=201, to_hn=299)
+        _insert_blockface(conn, "T1:left", "West 42 Street")
+        canonical_key = _canonical_key(conn, "West 42 Street")
+        _insert_osm_building(
+            conn, canonical_key, "243B", lat=40.7777, lon=-73.8888, housenumber="243 B", in_complex=True
+        )
+        ref = self._run(conn, pd, pbm, bf, obl)
+        assert conn.execute(f"SELECT position_source FROM {ref.fqn}").fetchone()[0] == expected_source
 
     def test_tiger_only_branch(self, synth):
         """No OSM building lookup match → fallback to DENSE_RANK fraction

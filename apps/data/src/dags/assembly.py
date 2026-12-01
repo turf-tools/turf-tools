@@ -27,6 +27,7 @@ import duckdb
 from src.addressing import (
     canonical_key_sql,
     housenumber_display_sql,
+    housenumber_letter_sql,
     housenumber_norm_sql,
     street_rewrite_sql,
     tokenize_street_sql,
@@ -133,7 +134,7 @@ def canonical_addresses(
                    AS tiger_key
         FROM tokens n LEFT JOIN extras e USING (name)
     """)
-    hn_display = housenumber_display_sql("d.house_num_prefix", "d.house_number", "d.half_code")
+    hn_display = housenumber_display_sql("d.house_num_prefix", "d.house_number", "d.house_num_suffix", "d.half_code")
     conn.execute(f"""
         CREATE OR REPLACE TEMP TABLE _ca_voters AS
         SELECT s.*, k.tiger_key, d.zip5,
@@ -184,7 +185,7 @@ def canonical_addresses(
                 CASE
                     WHEN k.osm_housenumber IS NOT NULL
                      AND {housenumber_norm_sql("k.osm_housenumber")} = k.hn_norm
-                    THEN UPPER(k.osm_housenumber)
+                    THEN {housenumber_letter_sql("k.osm_housenumber")}
                     ELSE k.hn_str
                 END AS hn
             FROM zipped k
