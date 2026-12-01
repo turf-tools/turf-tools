@@ -65,12 +65,13 @@ function sortDoors(doors: TurfDataDoor[]): TurfDataDoor[] {
 
 // Order across buildings: street name alphabetically, then house number
 // ascending within a street. Numeric-aware compares keep hyphenated
-// house numbers sane ("84-3" before "84-12"). Addresses with no leading
+// house numbers sane ("84-3" before "84-12") and put lettered ones in
+// order ("243" before "243A" before "243B"). Addresses with no leading
 // number sort by the full line.
 function sortBuildings(buildings: TurfDataBuilding[]): TurfDataBuilding[] {
   const keyed = buildings.map((building) => {
     const line = (building.address.street ?? "").trim();
-    const match = line.match(/^(\d[\d-]*)\s+(.+)$/);
+    const match = line.match(/^(\d[\d-]*[A-Za-z]?)\s+(.+)$/);
     return {
       building,
       street: match ? match[2]! : line,
