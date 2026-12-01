@@ -369,7 +369,9 @@ async def import_uploads(request: Request, filename: str = Query(...)):
     """Stage a voter-file upload for a later import. Raw body in, absolute path
     out — the web edge authenticates and the import job reads the path as a
     normal local source. Each upload lands in its own UUID directory under
-    `import_uploads_dir` so filenames never collide.
+    `import_uploads_dir` (temp by default) so filenames never collide; the
+    import job deletes that tree after load, and abandoned uploads rely on OS
+    temp cleanup.
 
     Streams to disk as chunks arrive (statewide extracts can be large). The
     sync `stage_import_upload` helper covers the same rules for tests.
