@@ -1,4 +1,6 @@
 import os
+import tempfile
+from pathlib import Path
 
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings
@@ -17,6 +19,12 @@ def _default_keep_import_intermediates() -> bool:
     """Dev keeps every pipeline table for debugging; deployments keep only what
     the app reads after import."""
     return os.environ.get("NODE_ENV") != "production"
+
+
+def _default_import_uploads_dir() -> str:
+    """Stage under the process temp dir so abandoned uploads can be reaped by
+    the OS; the import job still deletes each tree once it finishes with it."""
+    return str(Path(tempfile.gettempdir()) / "turf-tools-import-uploads")
 
 
 class StorageConfig(BaseSettings):
@@ -112,8 +120,12 @@ class Settings(BaseSettings):
         description="Path to the osmium-tool CLI used for OSM building extraction.",
     )
     import_uploads_dir: str = Field(
-        default="./import_uploads",
-        description="Directory for voter-file uploads staged by POST /import-uploads.",
+        default_factory=_default_import_uploads_dir,
+        description=(
+            "Directory for voter-file uploads staged by POST /import-uploads. "
+            "Defaults to a subdirectory of the process temp dir so abandoned "
+            "uploads are eligible for OS cleanup."
+        ),
     )
 
     quickwit_batch_size: int = Field(
