@@ -380,7 +380,10 @@ export default function PersonScreen() {
     const before = personsInBuilding.slice(0, currentIdx);
     const nextInBuilding = [...after, ...before].find((p) => !isRecorded(summaries, p.personId));
     if (nextInBuilding) {
-      router.replace(`/turfs/${turfId}/persons/${nextInBuilding.personId}`);
+      router.replace({
+        pathname: "/turfs/[turfId]/persons/[personId]",
+        params: { turfId, personId: nextInBuilding.personId },
+      });
       return;
     }
     // Current person unmarked and nobody else here: stay put — Next never
@@ -415,7 +418,11 @@ export default function PersonScreen() {
       returnToList,
       {
         text: "Next building",
-        onPress: () => router.replace(`/turfs/${turfId}/buildings/${nextBuilding.buildingId}`),
+        onPress: () =>
+          router.replace({
+            pathname: "/turfs/[turfId]/buildings/[buildingId]",
+            params: { turfId, buildingId: nextBuilding.buildingId },
+          }),
       },
     ]);
   };
