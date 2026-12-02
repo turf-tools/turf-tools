@@ -151,6 +151,14 @@ class TestHousenumberNormSql:
             ("646", "646"),
             # Multi-hyphen edge case (rare but possible in raw data).
             ("12-3-4", "1234"),
+            # A trailing letter joins its number, capitalized, however OSM wrote it.
+            ("493A", "493A"),
+            ("493a", "493A"),
+            ("493 A", "493A"),
+            ("86-A", "86A"),
+            ("135-25A", "13525A"),
+            # A trailing word isn't a letter suffix.
+            ("14 REAR", "14 REAR"),
         ],
     )
     def test_normalizes_to_join_key(self, conn, raw, expected):
@@ -191,31 +199,38 @@ class TestOrdinalTokensSql:
 class TestHousenumberDisplaySql:
     def test_plain_number_no_prefix_no_half(self, conn):
         result = conn.execute(f"""
-            SELECT {housenumber_display_sql("prefix", "num", "half")}
-            FROM (VALUES ('', 42, '')) AS t(prefix, num, half)
+            SELECT {housenumber_display_sql("prefix", "num", "suffix", "half")}
+            FROM (VALUES ('', 42, '', '')) AS t(prefix, num, suffix, half)
         """).fetchone()[0]
         assert result == "42"
 
     def test_hyphen_prefix_preserved(self, conn):
         """Queens-style hyphen prefix is preserved in the display form."""
         result = conn.execute(f"""
-            SELECT {housenumber_display_sql("prefix", "num", "half")}
-            FROM (VALUES ('72-', 34, '')) AS t(prefix, num, half)
+            SELECT {housenumber_display_sql("prefix", "num", "suffix", "half")}
+            FROM (VALUES ('72-', 34, '', '')) AS t(prefix, num, suffix, half)
         """).fetchone()[0]
         assert result == "72-34"
 
+    def test_letter_suffix_joins_the_number(self, conn):
+        result = conn.execute(f"""
+            SELECT {housenumber_display_sql("prefix", "num", "suffix", "half")}
+            FROM (VALUES ('', 243, 'B', '')) AS t(prefix, num, suffix, half)
+        """).fetchone()[0]
+        assert result == "243B"
+
     def test_half_code_appended_with_space(self, conn):
         result = conn.execute(f"""
-            SELECT {housenumber_display_sql("prefix", "num", "half")}
-            FROM (VALUES ('', 47, '1/2')) AS t(prefix, num, half)
+            SELECT {housenumber_display_sql("prefix", "num", "suffix", "half")}
+            FROM (VALUES ('', 47, '', '1/2')) AS t(prefix, num, suffix, half)
         """).fetchone()[0]
         assert result == "47 1/2"
 
-    def test_null_prefix_and_half_safe(self, conn):
-        """COALESCE on prefix/half_code: NULLs don't poison the concat."""
+    def test_null_prefix_suffix_and_half_safe(self, conn):
+        """COALESCE on prefix/suffix/half_code: NULLs don't poison the concat."""
         result = conn.execute(f"""
-            SELECT {housenumber_display_sql("prefix", "num", "half")}
-            FROM (VALUES (NULL, 100, NULL)) AS t(prefix, num, half)
+            SELECT {housenumber_display_sql("prefix", "num", "suffix", "half")}
+            FROM (VALUES (NULL, 100, NULL, NULL)) AS t(prefix, num, suffix, half)
         """).fetchone()[0]
         assert result == "100"
 

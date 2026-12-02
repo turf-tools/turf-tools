@@ -159,7 +159,7 @@ def refined_positions(
         ORDER BY blockface_id, COALESCE(house_num_prefix, ''),
                  from_house_num, to_house_num, zip_code
     """)
-    hn_display = housenumber_display_sql("d.house_num_prefix", "d.house_number", "d.half_code")
+    hn_display = housenumber_display_sql("d.house_num_prefix", "d.house_number", "d.house_num_suffix", "d.half_code")
     conn.execute(f"""
         CREATE OR REPLACE TEMP TABLE _voter_keyed AS
         SELECT
@@ -171,6 +171,7 @@ def refined_positions(
             m.from_house_num > m.to_house_num AS bf_descending,
             COALESCE(d.half_code, '') AS half_code,
             COALESCE(d.house_num_prefix, '') AS house_num_prefix,
+            COALESCE(d.house_num_suffix, '') AS house_num_suffix,
             d.zip5,
             {canonical_key_sql("b.street_tokens_lookup")} AS canonical_key,
             {hn_display} AS housenumber_str,
@@ -273,7 +274,7 @@ def refined_positions(
         WITH voter_geo AS (
             SELECT
                 external_id, blockface_id, bf_side, tiger_line_id,
-                house_num_prefix, person_house_number, half_code, bf_descending,
+                house_num_prefix, person_house_number, house_num_suffix, half_code, bf_descending,
                 osm_lat, osm_lon, osm_street, osm_housenumber, osm_id, osm_kind,
                 canonical_key, in_complex, crs,
                 ST_Transform(bf_geom, 'OGC:CRS84', crs) AS bf_m,
@@ -302,14 +303,15 @@ def refined_positions(
             -- one physical road side share a ranking partition, even
             -- when TIGER splits the side into multiple addrfeat rows
             -- (hyphen-prefix address ranges on the same line).
-            -- Ordering by (prefix, house_number, half_code) puts each
-            -- prefix-block's voters in a contiguous chunk of the line.
+            -- Ordering by (prefix, house_number, suffix, half_code) puts
+            -- each prefix-block's voters in a contiguous chunk of the line,
+            -- with 243A before 243B.
             -- For the common case of one prefix per (tlid, side), this
             -- is equivalent to partitioning by blockface_id.
             SELECT *,
                 DENSE_RANK() OVER (
                     PARTITION BY tiger_line_id, bf_side
-                    ORDER BY house_num_prefix, person_house_number, half_code
+                    ORDER BY house_num_prefix, person_house_number, house_num_suffix, half_code
                 ) AS house_rank
             FROM with_osm_frac
             WHERE NOT in_complex
@@ -530,7 +532,7 @@ def osm_only_matches(
     # Step 1: keyed TIGER-miss voters. Each gets a second key that also reads
     # bare street numbers as ordinals, for streets the voter file writes
     # without them ("WEST 127 STREET" vs OSM's "West 127th Street").
-    hn_display = housenumber_display_sql("d.house_num_prefix", "d.house_number", "d.half_code")
+    hn_display = housenumber_display_sql("d.house_num_prefix", "d.house_number", "d.house_num_suffix", "d.half_code")
     conn.execute(f"""
         CREATE OR REPLACE TEMP TABLE _miss_raw AS
         SELECT d.external_id, d.zip5,

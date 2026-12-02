@@ -45,6 +45,15 @@ def persons_decomposed(
     - ``house_number``      — the leading integer portion
     - ``house_num_prefix``  — any non-numeric prefix preceding the trailing
                               integer (mirrors the TIGER prefix normalisation)
+    - ``house_num_suffix``  — a single letter right after the number
+                              (`243B` → 243 + "B"), capitalized; "" without one.
+                              A half code that is a single letter is the same
+                              thing (New York's `RHALFCODE` usually holds one:
+                              `501` + "A" is 501A) and becomes the suffix,
+                              leaving half_code for fractions like `1/2`.
+                              TIGER ranges are numeric, so matching reads the
+                              number alone; the letter keeps OSM lookups and
+                              building identity exact
     - ``street_name_raw``   — everything after the house number
     - ``street_name_tokens``— lowercase alphanumeric token array, with
                               `STREET_REWRITES` applied before tokenization
@@ -66,6 +75,7 @@ def persons_decomposed(
             external_id         VARCHAR,
             house_number        INTEGER,
             house_num_prefix    VARCHAR,
+            house_num_suffix    VARCHAR,
             half_code           VARCHAR,
             street_name_raw     VARCHAR,
             street_name_tokens  VARCHAR[],
@@ -76,39 +86,59 @@ def persons_decomposed(
 
     conn.execute(f"""
         INSERT INTO {fqn}
-        WITH parsed AS (
+        WITH first_tokens AS (
             SELECT
                 external_id,
                 zip5,
                 half_code,
                 address_line_1,
+                regexp_extract(address_line_1, '^([^\\s]+)') AS first_token,
+                -- One letter right after a digit is a house-number suffix
+                -- ("243B"); "12TH" (two letters) stays a street word.
+                upper(regexp_extract(regexp_extract(address_line_1, '^([^\\s]+)'), '\\d([A-Za-z])$', 1))
+                    AS glued_letter,
+                CASE WHEN regexp_full_match(half_code, '[A-Za-z]') THEN upper(half_code) ELSE '' END
+                    AS half_code_letter
+            FROM {source_fqn}
+            WHERE external_id NOT IN (SELECT external_id FROM {fqn})
+        ),
+        numbers AS (
+            SELECT
+                *,
+                CASE WHEN glued_letter != '' THEN left(first_token, length(first_token) - 1)
+                     ELSE first_token
+                END AS number_token
+            FROM first_tokens
+        ),
+        parsed AS (
+            SELECT
+                external_id,
+                zip5,
+                -- A single-letter half code is the suffix; when the number
+                -- already carries that same letter ("338A" + "A") it's a repeat.
+                CASE WHEN half_code_letter != '' AND glued_letter IN ('', half_code_letter) THEN NULL
+                     ELSE half_code
+                END AS half_code,
+                address_line_1,
+                CASE WHEN glued_letter != '' THEN glued_letter ELSE half_code_letter END AS house_num_suffix,
                 -- Extract any leading non-numeric prefix from the house number
                 -- e.g. "34-12 Broadway" -> prefix="34-", house_num=12
                 CASE
-                    WHEN regexp_extract(
-                            regexp_extract(address_line_1, '^([^\\s]+)'), '(\\d+)$'
-                         ) != ''
-                    THEN regexp_replace(
-                            regexp_extract(address_line_1, '^([^\\s]+)'), '\\d+$', ''
-                         )
+                    WHEN regexp_extract(number_token, '(\\d+)$') != ''
+                    THEN regexp_replace(number_token, '\\d+$', '')
                     ELSE ''
                 END AS house_num_prefix,
-                TRY_CAST(
-                    regexp_extract(
-                        regexp_extract(address_line_1, '^([^\\s]+)'),
-                        '(\\d+)$'
-                    ) AS INTEGER
-                ) AS house_number,
+                TRY_CAST(regexp_extract(number_token, '(\\d+)$') AS INTEGER) AS house_number,
                 -- Street name is everything after the first whitespace-delimited token
                 trim(substr(address_line_1, length(regexp_extract(address_line_1, '^\\S+')) + 1))
                     AS street_name_raw
-            FROM {source_fqn}
-            WHERE external_id NOT IN (SELECT external_id FROM {fqn})
+            FROM numbers
         )
         SELECT
             external_id,
             house_number,
             house_num_prefix,
+            house_num_suffix,
             half_code,
             street_name_raw,
             {tokenize_street_sql(street_rewrite_sql("street_name_raw"))} AS street_name_tokens,

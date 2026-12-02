@@ -72,6 +72,7 @@ def _create_persons_decomposed(conn) -> TableRef:
             external_id        VARCHAR,
             house_number       INTEGER,
             house_num_prefix   VARCHAR,
+            house_num_suffix   VARCHAR,
             half_code          VARCHAR,
             street_name_raw    VARCHAR,
             street_name_tokens VARCHAR[],
@@ -180,7 +181,7 @@ def synth(dual_conn):
 
 def _voter(conn, refs, eid, hn, zip5="10001"):
     conn.execute(
-        f"INSERT INTO {refs['decomposed'].fqn} VALUES (?, ?, '', '', 'RAW', ['raw'], 'even', ?)",
+        f"INSERT INTO {refs['decomposed'].fqn} VALUES (?, ?, '', '', '', 'RAW', ['raw'], 'even', ?)",
         [eid, hn, zip5],
     )
 

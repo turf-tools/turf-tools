@@ -15,7 +15,7 @@ Contents:
 - `tokenize_street_sql(col)`          — tokenize a street name string
 - `canonical_key_sql(tokens_col)`     — sort/join tokens for OSM lookup
 - `housenumber_norm_sql(col)`         — normalize a house-number string for join keys
-- `housenumber_display_sql(prefix, num, half)`
+- `housenumber_display_sql(prefix, num, suffix, half)`
                                       — assemble a human-readable house-number string
 - `unit_label_sql(col)`               — a unit line's standard spelling, which is
                                          also its door identity
@@ -73,35 +73,46 @@ def canonical_key_sql(tokens_col: str) -> str:
     return f"array_to_string(list_sort({tokens_col}), '|')"
 
 
+def housenumber_letter_sql(col: str) -> str:
+    """SQL fragment joining a trailing letter to its number and capitalizing
+    it: OSM writes `493 A`, `493a` and `493A` for one address. Strings
+    without letters pass through unchanged."""
+    return f"upper(regexp_replace({col}, '([0-9]) +([A-Za-z])$', '\\1\\2'))"
+
+
 def housenumber_norm_sql(col: str) -> str:
     """SQL fragment producing the normalized house-number form for join keys.
 
-    Two passes:
+    Three passes:
       1. Strip leading zeros immediately after `^` or `-` so zero-padded
          forms (`132-01`, `9-02`) collapse to (`132-1`, `9-2`).
       2. Strip all hyphens so hyphenated and unhyphenated notations
-         (`132-1` / `1321`, `6-46` / `646`) collapse to the same string.
+         (`132-1` / `1321`, `6-46` / `646`, `86-A` / `86A`) collapse to the
+         same string.
+      3. Join a trailing letter to its number and capitalize it
+         (`493 A`, `493a` → `493A`).
 
     Used on both sides of every `(canonical_key, housenumber_norm)`
     join so voters and OSM records agree regardless of which surface
     form was stored.
     """
-    return f"regexp_replace(  regexp_replace({col}, '(^|-)0*([0-9])', '\\1\\2', 'g'),  '-', '', 'g')"
+    stripped = f"regexp_replace(  regexp_replace({col}, '(^|-)0*([0-9])', '\\1\\2', 'g'),  '-', '', 'g')"
+    return housenumber_letter_sql(stripped)
 
 
-def housenumber_display_sql(prefix_col: str, number_col: str, half_col: str) -> str:
+def housenumber_display_sql(prefix_col: str, number_col: str, suffix_col: str, half_col: str) -> str:
     """SQL fragment producing the human-readable house-number string.
 
-    Concatenates `prefix || number || ' ' || half_code` (omitting the
-    space + half_code when there's no half-code). This is the string
-    used in `address_line_1` for display and `building_id` derivation,
-    not for joins.
+    Concatenates `prefix || number || suffix || ' ' || half_code`
+    (omitting the space + half_code when there's no half-code), e.g.
+    `34-12`, `243B`, `47 1/2`. This is the string used in `address_line_1`
+    for display and `building_id` derivation, not for joins.
 
-    `prefix_col` and `half_col` are coalesced to `''` so NULLs don't
-    poison the concat; `number_col` is cast to VARCHAR.
+    `prefix_col`, `suffix_col` and `half_col` are coalesced to `''` so
+    NULLs don't poison the concat; `number_col` is cast to VARCHAR.
     """
     return (
-        f"COALESCE({prefix_col}, '') || CAST({number_col} AS VARCHAR)"
+        f"COALESCE({prefix_col}, '') || CAST({number_col} AS VARCHAR) || COALESCE({suffix_col}, '')"
         f" || CASE WHEN {half_col} IS NOT NULL AND {half_col} != ''"
         f"         THEN ' ' || {half_col} ELSE '' END"
     )
