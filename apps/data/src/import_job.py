@@ -3,10 +3,12 @@
 Keyed off a `dataset_versions` row: resolve its dataset (slug + importer) and
 version number → schema, run the importer's `load` (source → persons_validated),
 then the shared geocode DAG, then `finalize_version` (manifest + row_count +
-`ready`). Enqueued by the web when an admin imports a dataset — the only path
-voter data takes into the lake. The importing org is auto-activated onto the
-new version by `finalize_version` when it has nothing active; otherwise the
-user promotes it via "Make active".
+`ready`). Geocode failure classification runs after ready so the wrong-ZIP
+join never holds up the version flip; `derived_metadata.geocoding` is patched
+once it finishes. Enqueued by the web when an admin imports a dataset — the
+only path voter data takes into the lake. The importing org is auto-activated
+onto the new version by `finalize_version` when it has nothing active;
+otherwise the user promotes it via "Make active".
 """
 
 from __future__ import annotations
@@ -20,6 +22,7 @@ from pydantic import BaseModel
 
 from src import postgres
 from src.dags import aggregate, assembly, boundaries, geocode, matching, osm, quickwit, tiger, topology
+from src.dags.tiger import GEO_CATALOG, TIGER_SCHEMA
 from src.derived import compute_derived_metadata
 from src.duckdb import OPERATIONAL_PG_ALIAS, attach_operational_postgres, get_connection
 from src.import_progress import ImportProgress, JobLog, ProgressNodeHook
@@ -27,10 +30,12 @@ from src.importers.base import ImportFilter  # noqa: TC001 — pydantic resolves
 from src.importers.carry import carried_tables
 from src.importers.registry import get_importer
 from src.job_runner import IN_PROGRESS, INTERRUPTED_REASON, UNSTARTED, JobContext, job
+from src.models import TableRef
 from src.quickwit import persons_index_id, recreate_index
 from src.redact import redact_secrets
 from src.settings import get_settings
 from src.tables import (
+    PERSON_CATALOG,
     dataset_version_schema,
     drop_intermediates,
     drop_schema,
@@ -38,6 +43,7 @@ from src.tables import (
     finalize_version,
     reclaim_dropped_files,
     retained_tables,
+    update_derived_metadata,
 )
 
 if TYPE_CHECKING:
@@ -248,6 +254,10 @@ def _run(payload: ImportDatasetVersionPayload, job_id: str) -> dict[str, Any]:
         geocoded_fqn = result["persons_geocoded"].fqn
         derived = compute_derived_metadata(conn, geocoded_fqn, manifest)
         progress.advance()
+        # Mark ready before failure classification: the wrong-ZIP join can take
+        # a while and must not block boundaries/search or the version flip.
+        # `geocoding.byReason` lands empty until the patch below; unmatched
+        # counts already come from `geocoding_summary`.
         finalize_version(
             conn,
             settings,
@@ -256,6 +266,18 @@ def _run(payload: ImportDatasetVersionPayload, job_id: str) -> dict[str, Any]:
             derived,
             activate_for_organization_id=payload.organization_id,
         )
+        assembly.geocode_failures(
+            persons_geocoded=result["persons_geocoded"],
+            persons_validated=persons_validated,
+            persons_decomposed=TableRef(catalog=PERSON_CATALOG, schema=schema, table="persons_decomposed", version=0),
+            blockface_final=TableRef(catalog=GEO_CATALOG, schema=TIGER_SCHEMA, table="blockface_final", version=0),
+            schema=schema,
+            conn=conn,
+            geo_extent=result["geo_extent"],
+        )
+        derived = compute_derived_metadata(conn, geocoded_fqn, manifest)
+        update_derived_metadata(conn, settings, payload.dataset_version_id, derived)
+        log.write("Geocode failures classified")
         if not settings.keep_import_intermediates:
             _prune_intermediates(conn, schema, retained_tables(manifest, carried_tables(importer)), log)
         return {"row_count": derived["rowCount"], "schema": schema}

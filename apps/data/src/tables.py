@@ -90,10 +90,11 @@ def drop_schema(conn: "duckdb.DuckDBPyConnection", schema: str) -> None:
 def retained_tables(manifest: Manifest, carried: frozenset[str] = frozenset()) -> frozenset[str]:
     """The tables a version keeps once imported: the queryable tables, one
     boundary table per key group (zone perimeters and boundary tiles read them),
-    two small per-version records, the election registry and the geocoding
-    summary, and the raw tables the next Update carries forward (`carried`)."""
+    two small per-version records, the election registry, the geocoding
+    summary and categorized failures, and the raw tables the next
+    Update carries forward (`carried`)."""
     key_groups = {fd.key_group for section in manifest.fields for fd in section if fd.key_group is not None}
-    return QUERYABLE_TABLES | key_groups | {ELECTIONS_TABLE, "geocoding_summary"} | carried
+    return QUERYABLE_TABLES | key_groups | {ELECTIONS_TABLE, "geocoding_summary", "geocode_failures"} | carried
 
 
 def drop_intermediates(conn: "duckdb.DuckDBPyConnection", schema: str, keep: frozenset[str]) -> list[str]:
@@ -322,6 +323,32 @@ def finalize_version(
             f"AND active_dataset_version_id IS NULL"
             f"$ft$)"
         )
+
+
+def update_derived_metadata(
+    conn: "duckdb.DuckDBPyConnection",
+    settings: "Settings",
+    dataset_version_id: str,
+    derived_metadata: dict,
+) -> None:
+    """Replace `derived_metadata` on an already-`ready` version.
+
+    Used after post-finalize work (geocode failure classification) lands
+    fields that weren't ready at `finalize_version`. Same jsonb cast
+    workaround as `finalize_version`.
+    """
+    attach_operational_postgres(conn, settings)
+    derived_literal = json.dumps(derived_metadata).replace("'", "''")
+    conn.execute(
+        f"CALL postgres_execute('{OPERATIONAL_PG_ALIAS}', $ft$"
+        f"UPDATE app.dataset_versions "
+        f"SET derived_metadata = '{derived_literal}'::jsonb "
+        f"WHERE dataset_version_id = '{dataset_version_id}'"
+        f"$ft$)"
+    )
+    # Drop the immutable cache entry so a later resolve_version_by_id sees
+    # the patched blob (download / query paths that go through it).
+    _resolved_versions.pop(dataset_version_id, None)
 
 
 class NoActiveDatasetError(RuntimeError):
