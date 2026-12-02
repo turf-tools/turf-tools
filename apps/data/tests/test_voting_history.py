@@ -1,6 +1,6 @@
 """Unit tests for the voting-history parser and canonical-label maps."""
 
-from src.importers.history import ELECTION_TYPES
+from src.importers.history import ELECTION_TYPES, VOTING_HISTORY_TYPE
 from src.importers.ny_voter_file.transform import (
     NY_ENROLLMENTS,
     NY_REGISTRATION_STATUSES,
@@ -24,6 +24,8 @@ def test_parse_entry_modern_format():
         "type": "general",
         "date": "2022-11-08",
         "method": "poll_site",
+        "party": None,
+        "key": "2022-general",
     }
 
 
@@ -67,6 +69,8 @@ def test_parse_entry_code_first_format():
         "type": "general",
         "date": "2020-11-03",
         "method": "absentee",
+        "party": None,
+        "key": "2020-general",
     }
 
 
@@ -83,6 +87,8 @@ def test_parse_entry_legacy_long_form_year_only():
         "type": "general",
         "date": None,
         "method": "poll_site",
+        "party": None,
+        "key": "2004-general",
     }
 
 
@@ -270,10 +276,10 @@ def test_udf_parses_voting_history_inside_duckdb(conn):
     )
     register_voting_history_udf(conn)
     try:
-        rows = conn.execute("""
+        rows = conn.execute(f"""
             SELECT external_id,
                    CAST(parse_voting_history_json(voter_history)::JSON
-                        AS STRUCT(year INT, type VARCHAR, date VARCHAR, method VARCHAR)[]
+                        AS {VOTING_HISTORY_TYPE}
                        ) AS voting_history
             FROM _vh_probe ORDER BY external_id
         """).fetchall()
@@ -284,5 +290,6 @@ def test_udf_parses_voting_history_inside_duckdb(conn):
     assert [e["year"] for e in parsed["a"]] == [2020, 2018]
     assert parsed["a"][0]["type"] == "general"
     assert parsed["a"][0]["method"] == "poll_site"
+    assert parsed["a"][0]["key"] == "2020-general"
     assert parsed["b"] == []
     assert parsed["c"] == []

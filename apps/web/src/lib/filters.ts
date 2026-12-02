@@ -61,24 +61,35 @@ export type DateRangeFilter = {
   max: string | null;
 };
 
+// The party of a primary ballot, in datasets whose history records it.
+export type BallotParty = "democratic" | "republican" | "non_partisan";
+
+// Count of recent elections in a group. "primary" and "general" count regular
+// first rounds; "runoff" and "special" count every runoff and every special.
+// `party`, when set, counts only that party's ballots in elections that have
+// party ballots.
 export type VotingHistoryCountFilter = {
   kind: "voting-history-count";
   key: string;
-  type: "primary" | "general";
+  type: "primary" | "general" | "runoff" | "special";
+  party?: BallotParty | null;
   windowYears: number;
   comparator: "at_least" | "exactly";
   count: number;
 };
 
-// Membership in specific named elections. `mode` picks the set semantics: "any"
+// Membership in specific elections. `mode` picks the set semantics: "any"
 // matches a person who voted in at least one selected election, "all" requires
-// every one. Each value is an election's stable key (e.g. `2024-06-primary`);
-// the option set is precomputed per version (see `queries/elections`).
+// every one. Each value is an election (e.g. `2026-05-19-primary`, or
+// `2024-general` where the dataset keys by year); the option set is
+// precomputed per version (see `queries/elections`). `party`, when set,
+// narrows each selected election that has party ballots to that party's.
 export type VotingHistoryDetailFilter = {
   kind: "voting-history-detail";
   key: string;
   mode: "any" | "all";
   elections: string[];
+  party?: BallotParty | null;
 };
 
 // Single UI element, multiple underlying columns. Each sub-field is

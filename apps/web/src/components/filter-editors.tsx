@@ -35,12 +35,15 @@ import {
   VERB_META,
   type VotingHistoryCountFilter,
   type VotingHistoryDetailFilter,
+  type BallotParty,
 } from "~/lib/filters";
 import { electionsQuery } from "~/lib/queries/elections";
 import { manifestQuery } from "~/lib/queries/manifest";
 import { questionsWithOptionsQuery } from "~/lib/queries/questions";
 import { findCyclicSegmentIds, type SegmentLike } from "~/lib/segment-refs";
+import { titleCase } from "~/lib/display-case";
 import { cn } from "~/lib/utils";
+import type { Election } from "~/rpc/web/datasets";
 
 // Value editors for every filter-leaf kind, shared by the segment editor
 // and the Results condition chips. Each is a controlled component over
@@ -731,6 +734,84 @@ function DateRangeFilterEditor({
   );
 }
 
+// Party ballots, in the order the party choice lists them.
+const PARTY_LABELS: Record<BallotParty, string> = {
+  democratic: "Democratic",
+  republican: "Republican",
+  non_partisan: "Non-partisan",
+};
+
+// The parties the dataset's history records primary ballots for; none for a
+// dataset whose history records no ballot party.
+function ballotParties(elections: readonly Election[]): BallotParty[] {
+  return (Object.keys(PARTY_LABELS) as BallotParty[]).filter((p) =>
+    elections.some((e) => e.party === p),
+  );
+}
+
+// Pressed styling for the voting-history choice toggles. Mirrors
+// EnumFilterEditor so these read as the same kind of choice control.
+const radioClass = "aria-pressed:border-muted-foreground data-[state=on]:border-muted-foreground";
+
+// Radio-style toggle: clicking an already-pressed item is a no-op (we never
+// want zero selected).
+function RadioToggle({
+  pressed,
+  onSelect,
+  children,
+}: {
+  pressed: boolean;
+  onSelect: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Toggle
+      size="sm"
+      variant="outline"
+      pressed={pressed}
+      onPressedChange={(p) => p && onSelect()}
+      className={radioClass}
+    >
+      {children}
+    </Toggle>
+  );
+}
+
+// One party choice for a whole voting-history filter. Elections without party
+// ballots ignore it.
+function PartyChoice({
+  label,
+  parties,
+  value,
+  onChange,
+}: {
+  label: string;
+  parties: BallotParty[];
+  value: BallotParty | null | undefined;
+  onChange: (next: BallotParty | null) => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <span className="text-muted-foreground">{label}</span>
+      <RadioToggle pressed={value == null} onSelect={() => onChange(null)}>
+        Any
+      </RadioToggle>
+      {parties.map((p) => (
+        <RadioToggle key={p} pressed={value === p} onSelect={() => onChange(p)}>
+          {PARTY_LABELS[p]}
+        </RadioToggle>
+      ))}
+    </div>
+  );
+}
+
+const ELECTION_GROUPS: Array<{ value: VotingHistoryCountFilter["type"]; label: string }> = [
+  { value: "primary", label: "Primaries" },
+  { value: "general", label: "Generals" },
+  { value: "runoff", label: "Runoffs" },
+  { value: "special", label: "Specials" },
+];
+
 function VotingHistoryCountEditor({
   filter,
   onChange,
@@ -738,6 +819,8 @@ function VotingHistoryCountEditor({
   filter: VotingHistoryCountFilter;
   onChange: (next: Filter) => void;
 }) {
+  const { data } = useQuery(electionsQuery());
+  const parties = useMemo(() => ballotParties(data?.elections ?? []), [data]);
   const [localCount, setLocalCount] = useState(String(filter.count));
   const [localWindow, setLocalWindow] = useState(String(filter.windowYears));
   useEffect(() => setLocalCount(String(filter.count)), [filter.count]);
@@ -750,32 +833,22 @@ function VotingHistoryCountEditor({
     const n = Number(localWindow);
     if (Number.isFinite(n) && n !== filter.windowYears) onChange({ ...filter, windowYears: n });
   };
-  // Radio-style toggles: clicking an already-pressed item is a no-op (we
-  // never want zero selected). Mirrors EnumFilterEditor styling so these
-  // read as the same kind of choice control.
-  const radioClass = "aria-pressed:border-muted-foreground data-[state=on]:border-muted-foreground";
   return (
     <div className="flex flex-col gap-2 text-sm">
       <div className="flex items-center gap-1.5">
         <span className="text-muted-foreground">Voted in</span>
-        <Toggle
-          size="sm"
-          variant="outline"
+        <RadioToggle
           pressed={filter.comparator === "at_least"}
-          onPressedChange={(p) => p && onChange({ ...filter, comparator: "at_least" })}
-          className={radioClass}
+          onSelect={() => onChange({ ...filter, comparator: "at_least" })}
         >
           At least
-        </Toggle>
-        <Toggle
-          size="sm"
-          variant="outline"
+        </RadioToggle>
+        <RadioToggle
           pressed={filter.comparator === "exactly"}
-          onPressedChange={(p) => p && onChange({ ...filter, comparator: "exactly" })}
-          className={radioClass}
+          onSelect={() => onChange({ ...filter, comparator: "exactly" })}
         >
           Exactly
-        </Toggle>
+        </RadioToggle>
         <NumberInput
           value={localCount}
           onChange={setLocalCount}
@@ -784,27 +857,26 @@ function VotingHistoryCountEditor({
           className="h-7 w-12 px-2"
         />
       </div>
-      <div className="flex items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
         <span className="text-muted-foreground">of</span>
-        <Toggle
-          size="sm"
-          variant="outline"
-          pressed={filter.type === "primary"}
-          onPressedChange={(p) => p && onChange({ ...filter, type: "primary" })}
-          className={radioClass}
-        >
-          Primaries
-        </Toggle>
-        <Toggle
-          size="sm"
-          variant="outline"
-          pressed={filter.type === "general"}
-          onPressedChange={(p) => p && onChange({ ...filter, type: "general" })}
-          className={radioClass}
-        >
-          Generals
-        </Toggle>
+        {ELECTION_GROUPS.map((g) => (
+          <RadioToggle
+            key={g.value}
+            pressed={filter.type === g.value}
+            onSelect={() => onChange({ ...filter, type: g.value })}
+          >
+            {g.label}
+          </RadioToggle>
+        ))}
       </div>
+      {parties.length > 0 ? (
+        <PartyChoice
+          label="with party"
+          parties={parties}
+          value={filter.party}
+          onChange={(party) => onChange({ ...filter, party })}
+        />
+      ) : null}
       <div className="flex items-center gap-1.5">
         <span className="text-muted-foreground">in last</span>
         <NumberInput
@@ -873,6 +945,33 @@ function NumberRangeFilterEditor({
   );
 }
 
+type ElectionRow = { election: string; label: string };
+
+// "Dec 2, 2025 General Runoff" for an election identified by date, else
+// "2025 General Runoff".
+function electionLabel(e: Election): string {
+  const type = titleCase(e.type.replace(/_/g, " "));
+  if (!e.date) return `${e.year} ${type}`;
+  const [y, m, d] = e.date.split("-").map(Number);
+  const day = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+  return `${day} ${type}`;
+}
+
+// One row per election, newest first: a primary's party ballots share a row.
+function electionRows(elections: readonly Election[]): ElectionRow[] {
+  const rows = new Map<string, ElectionRow>();
+  for (const e of elections) {
+    if (!rows.has(e.election))
+      rows.set(e.election, { election: e.election, label: electionLabel(e) });
+  }
+  return [...rows.values()];
+}
+
 function VotingHistoryDetailEditor({
   filter,
   onChange,
@@ -884,55 +983,65 @@ function VotingHistoryDetailEditor({
   // on data so first load doesn't flash the empty state; the global spinner
   // covers the wait.
   const { data } = useQuery(electionsQuery());
+  const rows = useMemo(() => electionRows(data?.elections ?? []), [data]);
+  const parties = useMemo(() => ballotParties(data?.elections ?? []), [data]);
   const toggle = (value: string) => {
     const next = filter.elections.includes(value)
       ? filter.elections.filter((v) => v !== value)
       : [...filter.elections, value];
     onChange({ ...filter, elections: next });
   };
-  const radioClass = "aria-pressed:border-muted-foreground data-[state=on]:border-muted-foreground";
   if (!data) return null;
-  if (data.elections.length === 0) {
+  if (rows.length === 0) {
     return <p className="text-sm text-muted-foreground">No elections in this dataset.</p>;
   }
+  // A stored selection that names no election in this dataset matches nobody;
+  // it's shown under its key so it can be seen and removed.
+  const known = new Set(rows.map((r) => r.election));
+  const stale = filter.elections.filter((v) => !known.has(v));
+  const option = (value: string, label: string) => (
+    <Toggle
+      key={value}
+      size="sm"
+      variant="outline"
+      pressed={filter.elections.includes(value)}
+      onPressedChange={() => toggle(value)}
+      className={cn("h-7 w-full shrink-0 justify-start", radioClass)}
+    >
+      {label}
+    </Toggle>
+  );
   return (
     <div className="flex flex-col gap-2 text-sm">
       <div className="flex items-center gap-1.5">
         <span className="text-muted-foreground">Voted in</span>
-        <Toggle
-          size="sm"
-          variant="outline"
+        <RadioToggle
           pressed={filter.mode === "any"}
-          onPressedChange={(p) => p && onChange({ ...filter, mode: "any" })}
-          className={radioClass}
+          onSelect={() => onChange({ ...filter, mode: "any" })}
         >
           Any
-        </Toggle>
-        <Toggle
-          size="sm"
-          variant="outline"
+        </RadioToggle>
+        <RadioToggle
           pressed={filter.mode === "all"}
-          onPressedChange={(p) => p && onChange({ ...filter, mode: "all" })}
-          className={radioClass}
+          onSelect={() => onChange({ ...filter, mode: "all" })}
         >
           All
-        </Toggle>
+        </RadioToggle>
         <span className="text-muted-foreground">of:</span>
       </div>
-      <div className="flex max-h-56 flex-col gap-1.5 overflow-y-auto">
-        {data.elections.map((e) => (
-          <Toggle
-            key={e.value}
-            size="sm"
-            variant="outline"
-            pressed={filter.elections.includes(e.value)}
-            onPressedChange={() => toggle(e.value)}
-            className={cn("h-7 w-full shrink-0 justify-start", radioClass)}
-          >
-            {e.label}
-          </Toggle>
-        ))}
+      {/* Six rows exactly: h-7 options with gap-1.5 between them. */}
+      <div className="flex max-h-[calc(6*1.75rem+5*0.375rem)] flex-col gap-1.5 overflow-y-auto">
+        {stale.map((v) => option(v, v))}
+        {rows.map((r) => option(r.election, r.label))}
       </div>
+      {parties.length > 0 ? (
+        <PartyChoice
+          label="with party"
+          parties={parties}
+          value={filter.party}
+          onChange={(party) => onChange({ ...filter, party })}
+        />
+      ) : null}
     </div>
   );
 }

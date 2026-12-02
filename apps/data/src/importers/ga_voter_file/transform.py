@@ -194,7 +194,8 @@ GA_RACES: dict[str, str] = {
 
 GA_GENDERS: dict[str, str] = {"MALE": "M", "FEMALE": "F", "UNKNOWN": "U", "X": "X"}
 
-# Last party ballot the voter took in a primary — Georgia has no party registration.
+# Party of a primary ballot, in history and as the voter list's Last Party
+# Voted — Georgia has no party registration.
 GA_LAST_PARTIES: dict[str, str] = {
     "DEMOCRAT": "democratic",
     "REPUBLICAN": "republican",
@@ -213,9 +214,9 @@ GA_ELECTION_TYPES: dict[str, str] = {
     "PRESIDENTIAL PREFERENCE PRIMARY": "presidential_primary",
     "PPP": "presidential_primary",
     "SPECIAL ELECTION": "special",
-    "SPECIAL ELECTION RUNOFF": "special",
-    "SPECIAL PRIMARY": "special",
-    "SPECIAL PRIMARY RUNOFF": "special",
+    "SPECIAL ELECTION RUNOFF": "special_runoff",
+    "SPECIAL PRIMARY": "special_primary",
+    "SPECIAL PRIMARY RUNOFF": "special_primary_runoff",
     "SPECIAL/NON PARTISAN": "special",
     "NON PARTISAN": "other",
     "RECALL": "other",
@@ -224,9 +225,30 @@ GA_ELECTION_TYPES: dict[str, str] = {
 
 # The label describes the contest on the voter's ballot, so a special election
 # for a seat elected at the general is labelled `GENERAL`. A general is in
-# November and its runoff in December or January; at any other time either is
-# a special election.
-_GENERAL_MONTHS: dict[str, tuple[int, ...]] = {"general": (11,), "general_runoff": (12, 1)}
+# November and its runoff in December or January; at any other time a general
+# is a special election and its runoff a special runoff.
+_GENERAL_MONTHS: dict[str, tuple[tuple[int, ...], str]] = {
+    "general": ((11,), "special"),
+    "general_runoff": ((12, 1), "special_runoff"),
+}
+
+# Elections whose rows carry a label that isn't the election's own: (date,
+# label as `GA_ELECTION_TYPES` matches it) → the type, ahead of the month
+# check. Labels not listed for a date read as they are.
+GA_ELECTION_EXCEPTIONS: dict[tuple[str, str], str] = {
+    # Municipal generals and their runoffs, labelled as non-partisan contests.
+    ("2013-11-05", "SPECIAL/NON PARTISAN"): "general",
+    ("2013-11-05", "NON PARTISAN"): "general",
+    ("2013-12-03", "NON PARTISAN"): "general_runoff",
+    # The Senate runoff; about a quarter of its rows read GENERAL.
+    ("2022-12-06", "GENERAL"): "general_runoff",
+    # The presidential preference primary, labelled GENERAL PRIMARY.
+    ("2024-03-12", "GENERAL PRIMARY"): "presidential_primary",
+    # The primary runoff; most of its rows read GENERAL PRIMARY.
+    ("2024-06-18", "GENERAL PRIMARY"): "primary_runoff",
+    # A Cobb County special primary, labelled GENERAL PRIMARY.
+    ("2025-02-11", "GENERAL PRIMARY"): "special_primary",
+}
 
 # History `Ballot Style` → canonical voting method, matched after uppercasing.
 # Unlisted styles are `other`.
@@ -255,36 +277,41 @@ def _timestamp_date_sql(col: str) -> str:
     return f"strftime(try_strptime(left({col}, 10), '%Y-%m-%d'), '%Y-%m-%d')"
 
 
-def _label_type_sql(label: str) -> str:
-    """SQL mapping an `Election Type` label to its canonical type, before the
-    month check."""
-    normalized = (
-        f"replace(trim(regexp_replace(upper(replace({label}, '-', ' ')), '\\s+', ' ', 'g')), 'RUN OFF', 'RUNOFF')"
-    )
-    return f"coalesce({case_from_map(normalized, GA_ELECTION_TYPES)}, 'other')"
+def _normalized_label_sql(label: str) -> str:
+    """SQL for an `Election Type` label in the form `GA_ELECTION_TYPES` and
+    `GA_ELECTION_EXCEPTIONS` match it."""
+    return f"replace(trim(regexp_replace(upper(replace({label}, '-', ' ')), '\\s+', ' ', 'g')), 'RUN OFF', 'RUNOFF')"
 
 
 def ga_votes_query(registration_table: str, history_table: str, filter: ImportFilter | None = None) -> str:
     """SQL reducing raw history to one counted vote per voter per election,
     restricted to the voters the filter keeps. Joined on registration number
     alone, since a history row's county is wherever the voter lived then."""
+    exceptions = " ".join(
+        f"WHEN election_date = DATE '{day}' AND label = '{label}' THEN '{type_}'"
+        for (day, label), type_ in GA_ELECTION_EXCEPTIONS.items()
+    )
     off_month = " ".join(
-        f"WHEN label_type = '{type_}' AND month(election_date) NOT IN ({', '.join(map(str, months))}) THEN 'special'"
-        for type_, months in _GENERAL_MONTHS.items()
+        f"WHEN label_type = '{type_}' AND month(election_date) NOT IN ({', '.join(map(str, months))}) THEN '{special}'"
+        for type_, (months, special) in _GENERAL_MONTHS.items()
     )
     votes = f"""
-    SELECT voter_id, election_date, CASE {off_month} ELSE label_type END AS type, method
+    SELECT voter_id, election_date, CASE {exceptions} {off_month} ELSE label_type END AS type, method, party
     FROM (
-        SELECT
-            h.voter_registration_number AS voter_id,
-            try_strptime(h.election_date, '%m/%d/%Y')::DATE AS election_date,
-            {_label_type_sql("h.election_type")} AS label_type,
-            coalesce({case_from_map("upper(h.ballot_style)", GA_VOTING_METHODS)}, 'other') AS method
-        FROM {history_table} AS h
-        WHERE h.voter_registration_number IN (
-            SELECT raw.voter_registration_number
-            FROM {registration_table} AS raw
-            {where_sql(filter, FILTER_EXPRESSIONS)}
+        SELECT *, coalesce({case_from_map("label", GA_ELECTION_TYPES)}, 'other') AS label_type
+        FROM (
+            SELECT
+                h.voter_registration_number AS voter_id,
+                try_strptime(h.election_date, '%m/%d/%Y')::DATE AS election_date,
+                {_normalized_label_sql("h.election_type")} AS label,
+                coalesce({case_from_map("upper(h.ballot_style)", GA_VOTING_METHODS)}, 'other') AS method,
+                {case_from_map("upper(trim(h.party))", GA_LAST_PARTIES)} AS party
+            FROM {history_table} AS h
+            WHERE h.voter_registration_number IN (
+                SELECT raw.voter_registration_number
+                FROM {registration_table} AS raw
+                {where_sql(filter, FILTER_EXPRESSIONS)}
+            )
         )
     )
 """

@@ -395,10 +395,13 @@ _OPTIONAL_PAYLOAD_FIELDS: list[tuple[str, str, str]] = [
     ("gender", "p.gender", "'gender', gender"),
     ("date_of_birth", "p.date_of_birth", "'dateOfBirth', date_of_birth"),
     ("year_of_birth", "p.year_of_birth", "'dateOfBirth', CAST(year_of_birth AS VARCHAR) || '-01-01'"),
+    # The payload carries each entry's year, type, date, and method, the fields
+    # the card reads; an entry's party and key stay out.
     (
         "voting_history",
         "p.voting_history",
-        "'votingHistory', coalesce(to_json(voting_history), json('[]'))",
+        "'votingHistory', coalesce(to_json(list_transform(voting_history, "
+        "e -> {'year': e.year, 'type': e.type, 'date': e.date, 'method': e.method})), json('[]'))",
     ),
 ]
 

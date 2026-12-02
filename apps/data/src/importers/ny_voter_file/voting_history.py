@@ -2,7 +2,10 @@
 
 The parser handles the New York SBOE `VoterHistory` field's five legacy
 formats. The maps normalize state-specific raw codes to canonical
-cross-state values as each entry is parsed.
+cross-state values as each entry is parsed. Entries are keyed by year and type
+(`2024-general`): months in this field are unreliable (corrupt date bytes, and
+older entries carry none), and New York's history records no primary ballot
+party.
 """
 
 from __future__ import annotations
@@ -75,8 +78,13 @@ def _yyyymmdd_to_iso(date: str | None) -> str | None:
     return f"{date[:4]}-{date[4:6]}-{date[6:8]}" if date else None
 
 
+def _entry(year: int, etype: str, date: str | None, method: str) -> dict:
+    """A `voting_history` entry, keyed by year and type."""
+    return {"year": year, "type": etype, "date": date, "method": method, "party": None, "key": f"{year}-{etype}"}
+
+
 def parse_entry(entry: str) -> dict | None:
-    """Parse one VoterHistory entry. Returns dict with year/type/date/method, or None."""
+    """Parse one VoterHistory entry into a `voting_history` entry, or None."""
     entry = entry.strip()
     if not entry:
         return None
@@ -86,24 +94,14 @@ def parse_entry(entry: str) -> dict | None:
         etype = NY_ELECTION_TYPES.get(code)
         if etype is None or not _plausible_year(int(date[:4])):
             return None
-        return {
-            "year": int(date[:4]),
-            "type": etype,
-            "date": _yyyymmdd_to_iso(date),
-            "method": NY_VOTING_METHODS.get(method, "other"),
-        }
+        return _entry(int(date[:4]), etype, _yyyymmdd_to_iso(date), NY_VOTING_METHODS.get(method, "other"))
 
     if m := _RE_CODE_FIRST.match(entry):
         code, date, method = m.groups()
         etype = NY_ELECTION_TYPES.get(code)
         if etype is None or not _plausible_year(int(date[:4])):
             return None
-        return {
-            "year": int(date[:4]),
-            "type": etype,
-            "date": _yyyymmdd_to_iso(date),
-            "method": NY_VOTING_METHODS.get(method, "other"),
-        }
+        return _entry(int(date[:4]), etype, _yyyymmdd_to_iso(date), NY_VOTING_METHODS.get(method, "other"))
 
     m = _RE_TRAILING_STATUS.match(entry)
     if not m:
@@ -122,12 +120,7 @@ def parse_entry(entry: str) -> dict | None:
     if etype is None:
         return None
 
-    return {
-        "year": year,
-        "type": etype,
-        "date": None,
-        "method": NY_VOTING_METHODS.get(method_raw, "other"),
-    }
+    return _entry(year, etype, None, NY_VOTING_METHODS.get(method_raw, "other"))
 
 
 def parse_voting_history(raw: str | None) -> list[dict]:

@@ -378,8 +378,8 @@ def persons_geocoded(
 
 def _election_masks(conn: duckdb.DuckDBPyConnection, schema: str, persons_fqn: str) -> list[str]:
     """Election-mask SELECT expressions for the persons_geocoded build, plus the
-    version's `elections` registry table (bit order = year desc, type — newest
-    first, so recent-election queries stay inside mask word 0). Registry counts
+    version's `elections` registry table (bit order = year desc, date desc, type,
+    party — newest first, so recent-election queries stay inside mask word 0). Registry counts
     run over persons_validated: a superset of the geocoded rows, so every
     above-floor election in the final table is guaranteed a bit. Datasets
     without a voting-history column get no registry and no mask columns."""
@@ -396,15 +396,17 @@ def _election_masks(conn: duckdb.DuckDBPyConnection, schema: str, persons_fqn: s
             key   VARCHAR,
             year  INTEGER,
             type  VARCHAR,
+            date  VARCHAR,
+            party VARCHAR,
             bit   INTEGER
         )
     """)
     if registry:
         conn.executemany(
-            f"INSERT INTO {elections_fqn} VALUES (?, ?, ?, ?)",
-            [(key, year, type_, bit) for bit, (key, year, type_) in enumerate(registry)],
+            f"INSERT INTO {elections_fqn} VALUES (?, ?, ?, ?, ?, ?)",
+            [(*entry, bit) for bit, entry in enumerate(registry)],
         )
-    return mask_select_exprs([key for key, _year, _type in registry])
+    return mask_select_exprs([entry[0] for entry in registry])
 
 
 # ---------------------------------------------------------------------------
