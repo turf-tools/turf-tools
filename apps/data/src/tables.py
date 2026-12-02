@@ -325,6 +325,32 @@ def finalize_version(
         )
 
 
+def update_derived_metadata(
+    conn: "duckdb.DuckDBPyConnection",
+    settings: "Settings",
+    dataset_version_id: str,
+    derived_metadata: dict,
+) -> None:
+    """Replace `derived_metadata` on an already-`ready` version.
+
+    Used after post-finalize work (geocode failure classification) lands
+    fields that weren't ready at `finalize_version`. Same jsonb cast
+    workaround as `finalize_version`.
+    """
+    attach_operational_postgres(conn, settings)
+    derived_literal = json.dumps(derived_metadata).replace("'", "''")
+    conn.execute(
+        f"CALL postgres_execute('{OPERATIONAL_PG_ALIAS}', $ft$"
+        f"UPDATE app.dataset_versions "
+        f"SET derived_metadata = '{derived_literal}'::jsonb "
+        f"WHERE dataset_version_id = '{dataset_version_id}'"
+        f"$ft$)"
+    )
+    # Drop the immutable cache entry so a later resolve_version_by_id sees
+    # the patched blob (download / query paths that go through it).
+    _resolved_versions.pop(dataset_version_id, None)
+
+
 class NoActiveDatasetError(RuntimeError):
     """An org has no active dataset (no import has completed for it)."""
 
