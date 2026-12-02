@@ -28,7 +28,7 @@ export type Db = PgAsyncDatabase<PgQueryResultHKT, typeof schema>;
 
 const casing = "snake_case" as const;
 
-const DEV_DATABASE_URL = "postgres://postgres:postgres@127.0.0.1:5432/postgres";
+const DEV_DATABASE_URL = "postgres://postgres:postgres@127.0.0.1:55432/postgres";
 
 function createDb() {
   // Fall back to the dev Postgres URL outside production so `pnpm db:*`

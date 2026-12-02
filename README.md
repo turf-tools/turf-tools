@@ -67,7 +67,7 @@ pnpm dev
 
 This starts:
 
-- `db` — Postgres via Docker Compose (port 5432), skipped when `DATABASE_URL` points elsewhere
+- `db` — Postgres via Docker Compose (port 55432), skipped when `DATABASE_URL` points elsewhere
 - `web` — TanStack Start admin UI and oRPC API (port 3000)
 - `native` — Expo web preview of the mobile app (port 8081)
 - `data` — FastAPI data service (including DuckDB/DuckLake) (port 8000)
@@ -91,7 +91,7 @@ The `dev:ios` command is required to build and connect to the native app for iOS
 
 ## Importing voter data
 
-Voter files or other sources of voter data are imported through the admin UI, in development as well as production. When importing a dataset you specify its source as a URL, an `s3://` path, or a local path on the machine running the data service (relative paths resolve from `apps/data`). The import geocodes the file, builds its boundaries, and indexes it for search. A first import on a fresh machine also downloads TIGER and OSM reference data, which takes extra time depending on download speeds.
+Voter files or other sources of voter data are imported through the admin UI, in development as well as production. When importing a dataset you can upload a file or paste an http(s) URL (a local path on the machine running the data service also works; relative paths resolve from `apps/data`). The import geocodes the file, builds its boundaries, and indexes it for search. A first import on a fresh machine also downloads TIGER and OSM reference data, which takes extra time depending on download speeds.
 
 ## Testing
 

@@ -17,7 +17,7 @@ import waitOn from "wait-on";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 /** Built-in URL for docker-compose.dev.yml — mirrors packages/db + apps/data defaults. */
-export const DEV_DOCKER_DATABASE_URL = "postgres://postgres:postgres@127.0.0.1:5432/postgres";
+export const DEV_DOCKER_DATABASE_URL = "postgres://postgres:postgres@127.0.0.1:55432/postgres";
 
 const ENV_CANDIDATES = [
   resolve(root, "packages/db/.env"),
@@ -76,7 +76,7 @@ export function usesDevDockerDb(url = resolveDatabaseUrl()) {
 
 function hostPort(url) {
   const parsed = new URL(url);
-  return `${parsed.hostname || "127.0.0.1"}:${parsed.port || "5432"}`;
+  return `${parsed.hostname || "127.0.0.1"}:${parsed.port || "55432"}`;
 }
 
 /** host:port/database, without credentials, for logs. */

@@ -429,7 +429,8 @@ function DetailPanel({ externalId }: { externalId: string | null }) {
             !HEADER_COLUMNS.has(fd.column) &&
             fd.filterKind !== "address" &&
             fd.filterKind !== "voting-history-count" &&
-            fd.filterKind !== "voting-history-detail",
+            fd.filterKind !== "voting-history-detail" &&
+            fd.filterKind !== "party-ballot-detail",
         )
         .map((fd) => ({ label: fd.label, value: formatValue(fd, person[fd.column as string]) }))
         .filter((row) => row.value !== "—");

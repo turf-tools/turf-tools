@@ -38,6 +38,8 @@ from .criteria import (
     KeyFilter,
     NestedFilter,
     NumberRangeFilter,
+    PartyBallotDetailFieldDef,
+    PartyBallotDetailFilter,
     PersonIdSetFilter,
     PhoneFieldDef,
     PhoneFilter,
@@ -51,7 +53,7 @@ from .criteria import (
     VotingHistoryDetailFilter,
     wide_column,
 )
-from .elections import election_type, election_year, mask_column, word_masks
+from .elections import election_key_sql, election_type, election_year, mask_column, word_masks
 
 
 class CriteriaError(ValueError):
@@ -315,6 +317,8 @@ def _filter_clause(catalog: FieldCatalog, f: Filter, params: list[Any]) -> str:
         return _voting_history_count_clause(f, _field(catalog, f.key), params)
     if isinstance(f, VotingHistoryDetailFilter):
         return _voting_history_detail_clause(f, _field(catalog, f.key), params)
+    if isinstance(f, PartyBallotDetailFilter):
+        return _party_ballot_detail_clause(f, _field(catalog, f.key), params)
     if isinstance(f, AddressFilter):
         return _address_clause(f, _field(catalog, f.key), params)
     if isinstance(f, NumberRangeFilter):
@@ -614,6 +618,30 @@ def _voting_history_detail_clause(f: VotingHistoryDetailFilter, def_: FieldDef, 
         terms = [f"({mask_column(def_.column, w)} & {m}::UBIGINT) != 0" for w, m in enumerate(masks) if m]
         joined = " OR ".join(terms)
     return joined if len(terms) == 1 else f"({joined})"
+
+
+# Whitelisted party literals for party-ballot-detail — inlined into SQL so the
+# STRUCT list_filter lambda does not need a bind inside the lambda body.
+_PARTY_BALLOT_PARTIES = frozenset({"democratic", "republican", "non_partisan"})
+
+
+def _party_ballot_detail_clause(f: PartyBallotDetailFilter, def_: FieldDef, params: list[Any]) -> str:
+    if not isinstance(def_, PartyBallotDetailFieldDef):
+        raise CriteriaError(f"Field {f.key} is not a party-ballot-detail field")
+    if not f.elections or f.party not in _PARTY_BALLOT_PARTIES:
+        return ""
+    col = def_.column
+    key_expr = election_key_sql("e")
+    party_lit = f"'{f.party}'"
+    if f.mode == "any":
+        params.append(list(f.elections))
+        return f"len(list_filter(coalesce({col}, []), e -> e.party = {party_lit} AND list_contains(?, {key_expr}))) > 0"
+    # all: every selected key appears among this party's ballots
+    matching = (
+        f"list_distinct(list_transform(list_filter(coalesce({col}, []), e -> e.party = {party_lit}), e -> {key_expr}))"
+    )
+    params.append(list(f.elections))
+    return f"list_has_all({matching}, ?)"
 
 
 def _key_filter_clause(catalog: FieldCatalog, kf: KeyFilter, params: list[Any]) -> str:

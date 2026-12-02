@@ -9,7 +9,7 @@ data_dir: ${QW_DATA_DIR:-qwdata}
 # process safely share an index; a file metastore has no locking and would
 # corrupt under concurrent writers. Splits land under data_dir, which the
 # searcher and the ingesting process share.
-metastore_uri: ${QW_METASTORE_URI:-postgres://postgres:postgres@127.0.0.1:5432/quickwit}
+metastore_uri: ${QW_METASTORE_URI:-postgres://postgres:postgres@127.0.0.1:55432/quickwit}
 
 # Quickwit creates OpenTelemetry log/trace indexes on start and schedules
 # pipelines for them; nothing here sends it telemetry.

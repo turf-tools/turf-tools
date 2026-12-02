@@ -22,6 +22,7 @@ export type ManifestFilterKind =
   | "date-range"
   | "voting-history-count"
   | "voting-history-detail"
+  | "party-ballot-detail"
   | "address"
   | "phone"
   | "email";
@@ -71,6 +72,8 @@ function fieldToFilterDef(fd: ManifestFieldDef): FilterDef {
       return { kind: "voting-history-count", key, label };
     case "voting-history-detail":
       return { kind: "voting-history-detail", key, label };
+    case "party-ballot-detail":
+      return { kind: "party-ballot-detail", key, label };
     case "address":
       return { kind: "address", key: "address", label };
     case "phone":

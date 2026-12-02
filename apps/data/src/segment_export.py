@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 Rows = Literal["people", "households"]
 
 # Manifest kinds whose column isn't a single value per person.
-_LIST_KINDS = {"voting-history-count", "voting-history-detail"}
+_LIST_KINDS = {"voting-history-count", "voting-history-detail", "party-ballot-detail"}
 
 HOUSEHOLD_COLUMNS = [
     "household_name",
