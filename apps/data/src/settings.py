@@ -1,6 +1,6 @@
 import os
 
-from pydantic import Field, model_validator
+from pydantic import Field
 from pydantic_settings import BaseSettings
 
 
@@ -11,6 +11,16 @@ def _default_database_url() -> str:
     if url := os.environ.get("DATABASE_URL"):
         return url
     return "postgres://postgres:postgres@127.0.0.1:5432/postgres"
+
+
+def _default_catalog_url(data: dict) -> str | None:
+    """Dev puts both DuckLake catalogs in the operational Postgres
+    (concurrency-safe, so import jobs don't fight the serving connection over a
+    single-writer local file), wherever `database_url` came from: the
+    environment or `.env`. Prod sets them explicitly; unset in prod is a local
+    file. Only the default: a catalog URL given as None stays None, a local
+    file in any environment."""
+    return None if os.environ.get("NODE_ENV") == "production" else data["database_url"]
 
 
 def _default_keep_import_intermediates() -> bool:
@@ -42,9 +52,18 @@ class Settings(BaseSettings):
 
     model_config = {"env_file": ".env"}
 
+    database_url: str = Field(
+        default_factory=_default_database_url,
+        description="PostgreSQL connection URL for operational data shared with the web app.",
+    )
+
+    # Declared after `database_url`, which their dev default reads.
     ducklake_metadata_postgres_url: str | None = Field(
-        default=None,
-        description="PostgreSQL connection URL for the DuckLake metadata catalog. If not set, uses local DuckDB file.",
+        default_factory=_default_catalog_url,
+        description=(
+            "PostgreSQL connection URL for the DuckLake metadata catalog. None uses a local DuckDB file; "
+            "unset, it's the operational database in dev and None in production."
+        ),
     )
     # Postgres schema holding this catalog's metadata tables. Same names in
     # every environment: dev shares one Postgres DB across catalogs via these
@@ -52,29 +71,13 @@ class Settings(BaseSettings):
     ducklake_meta_schema: str = "catalog"
 
     ducklake_geo_metadata_postgres_url: str | None = Field(
-        default=None,
+        default_factory=_default_catalog_url,
         description=(
-            "PostgreSQL connection URL for the geo DuckLake metadata catalog. If not set, uses local DuckDB file."
+            "PostgreSQL connection URL for the geo DuckLake metadata catalog. None uses a local DuckDB file; "
+            "unset, it's the operational database in dev and None in production."
         ),
     )
     ducklake_geo_meta_schema: str = "catalog_geo"
-
-    database_url: str = Field(
-        default_factory=_default_database_url,
-        description="PostgreSQL connection URL for operational data shared with the web app.",
-    )
-
-    @model_validator(mode="after")
-    def _dev_catalogs_share_the_database(self) -> "Settings":
-        """Dev puts both DuckLake catalogs in the operational Postgres
-        (concurrency-safe, so import jobs don't fight the serving connection over
-        a single-writer local file), wherever `database_url` came from: the
-        environment or `.env`. Prod sets them explicitly; unset in prod is the
-        local-file fallback."""
-        if os.environ.get("NODE_ENV") != "production":
-            self.ducklake_metadata_postgres_url = self.ducklake_metadata_postgres_url or self.database_url
-            self.ducklake_geo_metadata_postgres_url = self.ducklake_geo_metadata_postgres_url or self.database_url
-        return self
 
     storage: StorageConfig = Field(default_factory=StorageConfig)
     ducklake_prefix: str = Field(default="ducklake", description="Key prefix for the person lake.")
