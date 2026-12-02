@@ -16,7 +16,15 @@ def test_spill_directory_is_created_and_usable(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)  # local-file catalogs land in the tmp dir
     base = tmp_path / "not" / "yet" / "created"
     monkeypatch.setenv("DUCKDB_TEMP_DIRECTORY", str(base))
-    settings = Settings(ducklake_metadata_postgres_url=None, ducklake_geo_metadata_postgres_url=None)
+    # Force the file-catalog fallback: non-production Settings would otherwise
+    # attach catalogs to DATABASE_URL / .env Postgres, which CI does not run.
+    monkeypatch.setenv("NODE_ENV", "production")
+    settings = Settings(
+        database_url="postgres://ci:ci@127.0.0.1:1/ci",
+        ducklake_metadata_postgres_url=None,
+        ducklake_geo_metadata_postgres_url=None,
+        _env_file=None,
+    )
 
     conn = _build_connection(settings, read_only=False)
     try:
