@@ -205,7 +205,9 @@ per voter; coordinate assignment is downstream in `geocode`.
 
 - `persons_decomposed` — parse `address_line_1` into house number,
   prefix, letter suffix (`243B` → 243 + `B`; one letter only, so `12TH`
-  stays a street word), half_code, street tokens. Range matching reads
+  stays a street word; a single-letter half code, which New York's
+  `RHALFCODE` usually holds, is the same suffix), half_code (fractions like
+  `1/2`), street tokens. Range matching reads
   the number alone; the suffix keeps OSM lookups and building identity
   exact. Tokens have `STREET_REWRITES` applied before tokenization (see
   "Street-name handling").
