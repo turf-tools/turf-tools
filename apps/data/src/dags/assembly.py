@@ -10,9 +10,7 @@ consumers query.
     osm_only_matches ───┼─► canonical_addresses ─┐
     address_tokens ─────┘                        │
                                                  ├─► persons_geocoded ─► geocoding_summary
-                            persons_validated ───┘                        │
-                                                 persons_decomposed ──────┤
-                                                 blockface_final ─────────┴─► geocode_failures
+                            persons_validated ───┘
 
 - `canonical_addresses` produces the human-readable `address_line_1`
   and the building's ZIP per voter (see "Address handling" in
@@ -21,8 +19,9 @@ consumers query.
   canonical address, coords, and TIGER match metadata.
 - `geocoding_summary` reports match-rate diagnostics broken down by
   `position_source`.
-- `geocode_failures` keeps one row per unmatched person with a reason
-  (`unparseable_house` / `wrong_zip` / `no_match`) for download.
+- `geocode_failures` is not a DAG node: the import job classifies
+  unmatched persons after the version is `ready` (so wrong-ZIP joins
+  never hold up geocoding / boundaries / search).
 """
 
 import time
@@ -490,12 +489,11 @@ def geocoding_summary(
 
 
 # ---------------------------------------------------------------------------
-# Node 4 – categorized unmatched persons (retained for download)
+# Post-import: categorized unmatched persons (retained for download)
 # ---------------------------------------------------------------------------
 
 
 def geocode_failures(
-    geocoding_summary: TableRef,
     persons_geocoded: TableRef,
     persons_validated: TableRef,
     persons_decomposed: TableRef,
@@ -515,13 +513,10 @@ def geocode_failures(
       those other ZIPs
     - ``no_match`` — everything else (street miss, out-of-range, …)
 
-    Depends on `geocoding_summary` so Hamilton runs this after the match
-    rates are written. Always overwrites — cheap relative to matching,
-    and must reflect the current unmatched set.
+    Called by the import job after `finalize_version`, not from the
+    geocode Hamilton DAG — the wrong-ZIP join is independent of matching
+    and must not delay a `ready` version. Always overwrites.
     """
-    # geocoding_summary is an ordering dependency only.
-    _ = geocoding_summary
-
     table_suffix = "geocode_failures"
     ensure_schema(conn, schema)
     fqn = table_fqn(schema, table_suffix)

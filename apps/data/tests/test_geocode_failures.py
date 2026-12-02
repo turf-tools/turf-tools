@@ -58,7 +58,6 @@ def test_geocode_failures_classifies_reasons(dual_conn) -> None:
     conn = dual_conn
     _seed(conn)
     ref = assembly.geocode_failures(
-        geocoding_summary=_ref("geocoding_summary"),
         persons_geocoded=_ref("persons_geocoded"),
         persons_validated=_ref("persons_validated"),
         persons_decomposed=_ref("persons_decomposed"),
