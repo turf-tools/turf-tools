@@ -46,3 +46,11 @@ def test_production_leaves_unset_catalogs_unset(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("NODE_ENV", "production")
     monkeypatch.setenv("DATABASE_URL", EXTERNAL)
     assert _catalogs(Settings(_env_file=tmp_path / "none.env")) == (None, None)
+
+
+def test_a_catalog_given_as_none_is_a_local_file_in_dev(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("DATABASE_URL", EXTERNAL)
+    settings = Settings(
+        ducklake_metadata_postgres_url=None, ducklake_geo_metadata_postgres_url=None, _env_file=tmp_path / "none.env"
+    )
+    assert _catalogs(settings) == (None, None)
