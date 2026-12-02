@@ -9,18 +9,11 @@ node_modules
 # Build
 dist
 .output
-.vinxi
 
 # Local env (use .env.example as the template)
 .env
 .env.*
 !.env.example
-
-# Generated
-src/routeTree.gen.ts
-
-# TanStack Start
-count.txt
 
 # Editor directories and files
 .vscode/*
