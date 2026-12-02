@@ -15,6 +15,7 @@ import pytest
 
 from src.addressing import canonical_key_sql, street_rewrite_sql, tokenize_street_sql
 from src.dags import aggregate, assembly, tiger
+from src.importers.history import VOTING_HISTORY_TYPE
 from src.models import TableRef
 from src.tables import ensure_schema, table_fqn
 
@@ -58,7 +59,7 @@ def _create_persons_validated(conn) -> TableRef:
             assembly_district      VARCHAR,
             senate_district        VARCHAR,
             congressional_district VARCHAR,
-            voting_history         STRUCT(year INT, type VARCHAR, date VARCHAR, method VARCHAR)[]
+            voting_history         {VOTING_HISTORY_TYPE}
         )
     """)
     return _ref("persons_validated")

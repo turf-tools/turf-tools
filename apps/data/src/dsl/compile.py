@@ -51,7 +51,7 @@ from .criteria import (
     VotingHistoryDetailFilter,
     wide_column,
 )
-from .elections import election_type, election_year, mask_column, word_masks
+from .elections import Election, group_bits, mask_column, selected_bits, word_masks
 
 
 class CriteriaError(ValueError):
@@ -536,15 +536,6 @@ def _date_range_clause(f: DateRangeFilter, def_: FieldDef, params: list[Any]) ->
     return f"({' AND '.join(parts)})"
 
 
-# Maps the filter's `type` choice to the canonical voting_history.type values
-# it covers. "primary" merges presidential primaries with regular primaries
-# (the common targeting meaning).
-_VH_TYPE_GROUPS: dict[str, tuple[str, ...]] = {
-    "primary": ("primary", "presidential_primary"),
-    "general": ("general",),
-}
-
-
 def _address_clause(f: AddressFilter, def_: FieldDef, params: list[Any]) -> str:
     if not isinstance(def_, AddressFieldDef):
         raise CriteriaError(f"Field {f.key} is not an address field")
@@ -566,10 +557,15 @@ def _address_clause(f: AddressFilter, def_: FieldDef, params: list[Any]) -> str:
     return "(" + " AND ".join(parts) + ")"
 
 
-def _registry_bits(def_: VotingHistoryCountFieldDef | VotingHistoryDetailFieldDef) -> dict[str, int]:
-    if def_.bits is None:
+def _registry(def_: VotingHistoryCountFieldDef | VotingHistoryDetailFieldDef) -> list[Election]:
+    if def_.elections is None:
         raise CriteriaError(f"Field {def_.key}: version has no election-mask registry — reimport or backfill it")
-    return def_.bits
+    return def_.elections
+
+
+def _any_bit_terms(column: str, bits: list[int]) -> list[str]:
+    """Terms true when any of `bits` is set, one per mask word touched."""
+    return [f"({mask_column(column, w)} & {m}::UBIGINT) != 0" for w, m in enumerate(word_masks(bits)) if m]
 
 
 def _voting_history_count_clause(f: VotingHistoryCountFilter, def_: FieldDef, params: list[Any]) -> str:
@@ -577,16 +573,14 @@ def _voting_history_count_clause(f: VotingHistoryCountFilter, def_: FieldDef, pa
         raise CriteriaError(f"Field {f.key} is not a voting-history-count field")
     if f.window_years <= 0 or f.count < 0:
         return ""
-    bits = _registry_bits(def_)
     # The registry only carries above-floor elections, so a bit_count is a
     # count of *distinct real* elections — duplicate history entries and
-    # degenerate keys (corrupt future years etc.) never inflate it.
+    # degenerate keys (corrupt future years etc.) never inflate it. A voter
+    # holds one ballot per election, so an election's party variants add one.
     # `year > current - N` counts the N most recent years inclusive of the
     # current one — "last 1 year" in 2026 is 2026 only.
-    types = _VH_TYPE_GROUPS[f.type]
-    cutoff = date.today().year - f.window_years
-    selected = [k for k in bits if election_year(k) > cutoff and election_type(k) in types]
-    masks = word_masks(bits, selected) if selected else []
+    bits = group_bits(_registry(def_), f.type, f.party, date.today().year - f.window_years)
+    masks = word_masks(bits) if bits else []
     counts = [f"bit_count({mask_column(def_.column, w)} & {m}::UBIGINT)" for w, m in enumerate(masks) if m]
     inner = " + ".join(counts) if counts else "0"
     op = ">=" if f.comparator == "at_least" else "="
@@ -599,20 +593,27 @@ def _voting_history_detail_clause(f: VotingHistoryDetailFilter, def_: FieldDef, 
         raise CriteriaError(f"Field {f.key} is not a voting-history-detail field")
     if not f.elections:
         return ""
-    bits = _registry_bits(def_)
-    # A selected key absent from the registry doesn't exist in this version, so
-    # nobody voted in it: it's unsatisfiable under `all`, and contributes no
-    # matches under `any`.
-    known = [k for k in f.elections if k in bits]
-    if not known or (f.mode == "all" and len(known) < len(f.elections)):
+    # Each selection is the set of bits its election stands for: its party
+    # variants, narrowed by the party choice. A selection with no bits doesn't
+    # exist in this version (or not for that party), so nobody voted in it:
+    # it's unsatisfiable under `all`, and contributes no matches under `any`.
+    selections = selected_bits(_registry(def_), f.elections, f.party)
+    known = [bits for bits in selections if bits]
+    if not known or (f.mode == "all" and len(known) < len(selections)):
         return "1=0"
-    masks = word_masks(bits, known)
-    if f.mode == "all":
-        terms = [f"({mask_column(def_.column, w)} & {m}::UBIGINT) = {m}::UBIGINT" for w, m in enumerate(masks) if m]
-        joined = " AND ".join(terms)
-    else:
-        terms = [f"({mask_column(def_.column, w)} & {m}::UBIGINT) != 0" for w, m in enumerate(masks) if m]
+    if f.mode == "any":
+        terms = _any_bit_terms(def_.column, [bit for bits in known for bit in bits])
         joined = " OR ".join(terms)
+    else:
+        # Single-bit selections fold into one equality test per word; a
+        # selection with several variants needs any one of them.
+        singles = [bits[0] for bits in known if len(bits) == 1]
+        masks = word_masks(singles) if singles else []
+        terms = [f"({mask_column(def_.column, w)} & {m}::UBIGINT) = {m}::UBIGINT" for w, m in enumerate(masks) if m]
+        for bits in (bits for bits in known if len(bits) > 1):
+            any_terms = _any_bit_terms(def_.column, bits)
+            terms.append(any_terms[0] if len(any_terms) == 1 else f"({' OR '.join(any_terms)})")
+        joined = " AND ".join(terms)
     return joined if len(terms) == 1 else f"({joined})"
 
 

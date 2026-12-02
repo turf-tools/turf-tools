@@ -6,6 +6,7 @@ import {
   datasetVersions,
   jobs,
   organizations,
+  type ElectionEntry,
 } from "@turf-tools/db/schema";
 import { z } from "zod";
 import { findImporter, updateBase } from "~/lib/importers";
@@ -565,12 +566,12 @@ export const baseFields = pub
     return manifest.fields.flat().map((fd) => ({ label: fd.label, kind: fd.filterKind }));
   });
 
-export type Election = { value: string; label: string };
+export type Election = ElectionEntry;
 
-// Distinct elections in the org's active dataset — the voting-history-detail
-// filter's picker options. Read straight from the version's derived-metadata
-// blob (precomputed at import), like the manifest — no data-service round trip,
-// no per-request scan. Follows `organizations.activeDatasetVersionId`.
+// The election registry of the org's active dataset — the voting-history
+// filters' options. Read straight from the version's derived-metadata blob
+// (precomputed at import), like the manifest — no data-service round trip, no
+// per-request scan. Follows `organizations.activeDatasetVersionId`.
 export const elections = pub
   .input(z.object({}).optional())
   .handler(async ({ context }): Promise<{ elections: Election[] }> => {

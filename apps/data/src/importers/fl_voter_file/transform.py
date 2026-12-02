@@ -125,9 +125,12 @@ FL_ELECTION_TYPES: dict[str, str] = {
 }
 
 # Florida's regular elections fall on fixed months of even years: the primary
-# in August and the general in November. A GEN or PRI on any other date is a
-# special election.
-_REGULAR_ELECTION_MONTHS: dict[str, tuple[str, int]] = {"GEN": ("general", 11), "PRI": ("primary", 8)}
+# in August and the general in November. A GEN on any other date is a special
+# election, and a PRI a special primary.
+_REGULAR_ELECTION_MONTHS: dict[str, tuple[str, int, str]] = {
+    "GEN": ("general", 11, "special"),
+    "PRI": ("primary", 8, "special_primary"),
+}
 
 # History code → voting method, for ballots that counted. B, L, and P are
 # ballots not counted and N is "did not vote", so they aren't votes.
@@ -142,8 +145,8 @@ def _election_type_sql(code: str, date: str) -> str:
     """SQL mapping an election type code and its DATE to the canonical type."""
     regular = " ".join(
         f"WHEN {code} = '{c}' THEN CASE WHEN month({date}) = {m} AND year({date}) % 2 = 0 "
-        f"THEN '{label}' ELSE 'special' END"
-        for c, (label, m) in _REGULAR_ELECTION_MONTHS.items()
+        f"THEN '{label}' ELSE '{special}' END"
+        for c, (label, m, special) in _REGULAR_ELECTION_MONTHS.items()
     )
     others = " ".join(f"WHEN {code} = '{c}' THEN '{label}'" for c, label in FL_ELECTION_TYPES.items())
     return f"CASE {regular} {others} ELSE NULL END"
@@ -166,7 +169,9 @@ def fl_votes_query(registration_table: str, history_table: str, filter: ImportFi
         voter_id,
         election_date,
         {_election_type_sql("election_type", "election_date")} AS type,
-        {case_from_map("history_code", FL_VOTING_METHODS)} AS method
+        {case_from_map("history_code", FL_VOTING_METHODS)} AS method,
+        -- Florida's history doesn't record a primary ballot's party.
+        CAST(NULL AS VARCHAR) AS party
     FROM (
         SELECT
             h.voter_id,

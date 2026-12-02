@@ -11,7 +11,9 @@ import pytest
 
 from src.importers.base import ImportFilter, SourceUnreadableError
 from src.importers.ga_voter_file import GaVoterFileImporter
+from src.importers.ga_voter_file.decode import create_empty_history
 from src.importers.ga_voter_file.sample_data.make_sample import voter_registration_number
+from src.importers.ga_voter_file.transform import ga_votes_query
 from src.tables import table_fqn
 
 SCHEMA = "ga_v1"
@@ -70,11 +72,12 @@ def test_a_regular_cycle_keeps_each_election(conn) -> None:
 def test_a_general_outside_november_is_a_special(conn) -> None:
     _load(conn)
     # Two methods for the November general keep the poll-site vote; the July
-    # "GENERAL" and its August "GENERAL ELECTION RUNOFF" are a special election.
+    # "GENERAL" is a special election and its August "GENERAL ELECTION RUNOFF"
+    # the special's runoff.
     assert _history(conn, 4) == [
         ("2024-11-05", "general", "poll_site"),
         ("2026-07-28", "special", "absentee"),
-        ("2026-08-25", "special", "poll_site"),
+        ("2026-08-25", "special_runoff", "poll_site"),
     ]
 
 
@@ -89,7 +92,41 @@ def test_unlisted_labels_and_ballot_styles_are_other(conn) -> None:
 
 def test_a_vote_without_a_type_is_kept_and_duplicates_collapse(conn) -> None:
     _load(conn)
-    assert _history(conn, 6) == [("2026-06-09", "special", "absentee"), ("2026-11-03", "other", "early_voting")]
+    assert _history(conn, 6) == [("2026-06-09", "special_runoff", "absentee"), ("2026-11-03", "other", "early_voting")]
+
+
+def test_primary_ballots_carry_their_party_in_the_key(conn) -> None:
+    _load(conn)
+    person = _people(conn)[voter_registration_number(1)]
+    assert [(e["key"], e["party"]) for e in person["voting_history"]] == [
+        ("2024-05-21-primary-democratic", "democratic"),
+        ("2024-06-18-primary_runoff-democratic", "democratic"),
+        ("2024-11-05-general", None),
+        ("2024-12-03-general_runoff", None),
+    ]
+
+
+def test_an_election_exception_retypes_its_label_only(conn) -> None:
+    """A (date, label) in `GA_ELECTION_EXCEPTIONS` retypes those rows, however
+    the label spaces its hyphen; another label that day reads as it is."""
+    create_empty_history("h", conn)
+    conn.execute("CREATE TABLE r (voter_registration_number VARCHAR)")
+    conn.execute("INSERT INTO r SELECT i::VARCHAR FROM range(1, 7) t(i)")
+    conn.execute(
+        "INSERT INTO h (voter_registration_number, election_date, election_type, party) VALUES "
+        "('1', '12/06/2022', 'GENERAL ELECTION RUNOFF', NULL), ('2', '12/06/2022', 'GENERAL', NULL), "
+        "('3', '12/06/2022', 'SPECIAL ELECTION RUNOFF', NULL), ('4', '02/11/2025', 'GENERAL PRIMARY', 'DEMOCRAT'), "
+        "('5', '11/05/2013', 'NON- PARTISAN', NULL), ('6', '11/05/2013', 'SPECIAL ELECTION', NULL)"
+    )
+    rows = conn.execute(f"SELECT voter_id, type, party FROM ({ga_votes_query('r', 'h')}) ORDER BY voter_id").fetchall()
+    assert rows == [
+        ("1", "general_runoff", None),
+        ("2", "general_runoff", None),
+        ("3", "special_runoff", None),
+        ("4", "special_primary", "democratic"),
+        ("5", "general", None),
+        ("6", "special", None),
+    ]
 
 
 def test_last_voted_is_the_later_of_the_list_and_history(conn) -> None:

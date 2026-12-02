@@ -134,12 +134,22 @@ def test_one_entry_per_election_and_only_counted_ballots(conn) -> None:
 
 
 def test_gen_and_pri_off_the_regular_dates_are_specials(conn) -> None:
+    """A GEN off the regular dates is a special election, and a PRI a special primary."""
     _load(conn)
     assert _history(conn, 6) == [("2024-11-05", "general", "early_voting"), ("2026-03-24", "special", "poll_site")]
     assert _history(conn, 7) == [
         ("2024-11-05", "general", "absentee"),
-        ("2025-01-28", "special", "early_voting"),
+        ("2025-01-28", "special_primary", "early_voting"),
         ("2025-04-01", "special", "poll_site"),
+    ]
+
+
+def test_history_is_keyed_by_date_without_a_party(conn) -> None:
+    _load(conn)
+    assert [(e["key"], e["party"]) for e in _person(conn, 7)["voting_history"]] == [
+        ("2024-11-05-general", None),
+        ("2025-01-28-special_primary", None),
+        ("2025-04-01-special", None),
     ]
 
 

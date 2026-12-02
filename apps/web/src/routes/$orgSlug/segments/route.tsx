@@ -46,7 +46,7 @@ export const Route = createFileRoute("/$orgSlug/segments")({
       // Custom-field defs join the manifest in the filter catalog — prefetch
       // both so saved filter cards paint complete instead of sliding in.
       queryClient.fetchQuery(customFieldsQuery()),
-      // Warm the voting-history-detail picker so opening one never flashes.
+      // Warm the voting-history filters' elections so opening one never flashes.
       queryClient.fetchQuery(electionsQuery()),
     ]),
   component: SegmentsLayout,

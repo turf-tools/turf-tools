@@ -34,6 +34,7 @@ from src.dsl.criteria import (
     VotingHistoryDetailFilter,
     build_field_catalog,
 )
+from src.dsl.elections import Election
 from src.importers.fl_voter_file.manifest import FL_MANIFEST
 from src.importers.ga_voter_file.manifest import GA_MANIFEST
 from src.importers.ny_voter_file.manifest import NY_MANIFEST
@@ -41,18 +42,48 @@ from src.importers.ny_voter_file.manifest import NY_MANIFEST
 # The compiler is manifest-driven; exercise it against the real New York field set.
 # The election registry is per-version data (bits assigned newest-first at
 # import); count-filter windows are relative to today, so key years are too.
-# `2005-general` at bit 64 exercises the second mask word.
+# New York keys elections by year; `2005-general` at bit 64 exercises the
+# second mask word.
 _Y = date.today().year
-ELECTION_BITS = {
-    f"{_Y}-general": 0,
-    f"{_Y}-primary": 1,
-    f"{_Y - 1}-general": 2,
-    f"{_Y - 1}-presidential_primary": 3,
-    f"{_Y - 2}-general": 4,
-    "2005-general": 64,
-}
-CATALOG = build_field_catalog(NY_MANIFEST, election_bits=ELECTION_BITS)
-GA_CATALOG = build_field_catalog(GA_MANIFEST, election_bits=ELECTION_BITS)
+
+
+def _year_election(year: int, type_: str, bit: int) -> Election:
+    return Election(f"{year}-{type_}", year, type_, None, None, bit)
+
+
+def _date_election(day: str, type_: str, bit: int, party: str | None = None) -> Election:
+    key = f"{day}-{type_}" + (f"-{party}" if party else "")
+    return Election(key, int(day[:4]), type_, day, party, bit)
+
+
+ELECTIONS = [
+    _year_election(_Y, "general", 0),
+    _year_election(_Y, "primary", 1),
+    _year_election(_Y - 1, "general", 2),
+    _year_election(_Y - 1, "presidential_primary", 3),
+    _year_election(_Y - 2, "general", 4),
+    _year_election(_Y - 2, "primary_runoff", 5),
+    _year_election(_Y - 2, "special", 6),
+    _year_election(2005, "general", 64),
+]
+CATALOG = build_field_catalog(NY_MANIFEST, elections=ELECTIONS)
+
+# Georgia keys elections by date, and a primary's party ballots are separate
+# entries of one election.
+_PRIMARY = f"{_Y}-05-19-primary"
+GA_ELECTIONS = [
+    _date_election(f"{_Y}-11-03", "general", 0),
+    _date_election(f"{_Y}-08-25", "special_runoff", 1),
+    _date_election(f"{_Y}-06-16", "primary_runoff", 2, "democratic"),
+    _date_election(f"{_Y}-06-16", "primary_runoff", 3, "republican"),
+    _date_election(f"{_Y}-05-19", "primary", 4, "democratic"),
+    _date_election(f"{_Y}-05-19", "primary", 5, "non_partisan"),
+    _date_election(f"{_Y}-05-19", "primary", 6, "republican"),
+    _date_election(f"{_Y}-05-19", "primary", 7),
+    _date_election(f"{_Y}-03-10", "special", 8),
+    _date_election(f"{_Y - 1}-06-17", "special_primary", 9, "democratic"),
+]
+GA_CATALOG = build_field_catalog(GA_MANIFEST, elections=GA_ELECTIONS)
 
 
 def _narrow(*filters) -> Criteria:
@@ -564,6 +595,97 @@ def test_voting_history_detail_empty_is_inactive() -> None:
     )
     assert where == ""
     assert params == []
+
+
+def _detail(catalog, mode: str, elections: list[str], party: str | None = None) -> str:
+    params: list = []
+    where = criteria_to_where(
+        catalog,
+        _narrow(
+            VotingHistoryDetailFilter(
+                kind="voting-history-detail", key="voting_history_detail", mode=mode, elections=elections, party=party
+            )
+        ),
+        None,
+        params,
+    )
+    assert params == []
+    return where
+
+
+def _count(catalog, type_: str, party: str | None = None) -> str:
+    params: list = []
+    where = criteria_to_where(
+        catalog,
+        _narrow(
+            VotingHistoryCountFilter(
+                kind="voting-history-count",
+                key="voting_history_count",
+                type=type_,
+                party=party,
+                window_years=4,
+                comparator="at_least",
+                count=1,
+            )
+        ),
+        None,
+        params,
+    )
+    return where
+
+
+def test_voting_history_count_runoffs_and_specials() -> None:
+    """Runoffs and specials are their own groups; neither counts as a primary
+    or a general."""
+    assert _count(CATALOG, "runoff") == "WHERE (bit_count(voting_history_mask_0 & 32::UBIGINT)) >= ?"
+    assert _count(CATALOG, "special") == "WHERE (bit_count(voting_history_mask_0 & 64::UBIGINT)) >= ?"
+    # A special runoff is both a runoff and a special.
+    assert _count(GA_CATALOG, "runoff") == "WHERE (bit_count(voting_history_mask_0 & 14::UBIGINT)) >= ?"
+    assert _count(GA_CATALOG, "special") == "WHERE (bit_count(voting_history_mask_0 & 770::UBIGINT)) >= ?"
+
+
+def test_voting_history_count_party() -> None:
+    """A party counts only that party's ballots, in each election that has
+    party ballots."""
+    # Primaries: the May primary's variants (bits 4-7); Democratic narrows to bit 4.
+    assert _count(GA_CATALOG, "primary") == "WHERE (bit_count(voting_history_mask_0 & 240::UBIGINT)) >= ?"
+    assert _count(GA_CATALOG, "primary", "democratic") == "WHERE (bit_count(voting_history_mask_0 & 16::UBIGINT)) >= ?"
+    # Generals have no party ballots, so a party doesn't narrow them.
+    assert _count(GA_CATALOG, "general", "democratic") == "WHERE (bit_count(voting_history_mask_0 & 1::UBIGINT)) >= ?"
+
+
+def test_voting_history_detail_party_variants() -> None:
+    """An election stands for all its party ballots; a party narrows the ones
+    that have party ballots and leaves the rest."""
+    assert _detail(GA_CATALOG, "any", [_PRIMARY]) == "WHERE (voting_history_mask_0 & 240::UBIGINT) != 0"
+    assert (
+        _detail(GA_CATALOG, "any", [_PRIMARY, f"{_Y}-11-03-general"], "republican")
+        == "WHERE (voting_history_mask_0 & 65::UBIGINT) != 0"
+    )
+
+
+def test_voting_history_detail_all_with_party_variants() -> None:
+    """`all` needs one ballot from each election: single-bit elections fold
+    into one equality, an election with several variants needs any of them."""
+    assert _detail(GA_CATALOG, "all", [f"{_Y}-11-03-general", f"{_Y}-08-25-special_runoff", _PRIMARY]) == (
+        "WHERE ((voting_history_mask_0 & 3::UBIGINT) = 3::UBIGINT AND (voting_history_mask_0 & 240::UBIGINT) != 0)"
+    )
+    # A party leaves each primary one variant, so everything folds.
+    assert _detail(GA_CATALOG, "all", [f"{_Y}-11-03-general", _PRIMARY], "democratic") == (
+        "WHERE (voting_history_mask_0 & 17::UBIGINT) = 17::UBIGINT"
+    )
+
+
+def test_voting_history_detail_party_missing_from_election() -> None:
+    """An election with party ballots but none of the chosen party's matches
+    nobody: it poisons `all`."""
+    assert _detail(GA_CATALOG, "all", [f"{_Y - 1}-06-17-special_primary", _PRIMARY], "republican") == "WHERE 1=0"
+
+
+def test_voting_history_detail_year_key_in_a_date_keyed_version_matches_nothing() -> None:
+    """A `<year>-<type>` selection names no election where the version keys by
+    date, so it matches nobody."""
+    assert _detail(GA_CATALOG, "any", [f"{_Y}-special"]) == "WHERE 1=0"
 
 
 # ---------------------------------------------------------------------------

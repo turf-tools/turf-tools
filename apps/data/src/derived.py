@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from src.dsl.elections import ELECTIONS_TABLE, election_label
+from src.dsl.elections import ELECTIONS_TABLE, Election
 
 if TYPE_CHECKING:
     import duckdb
@@ -48,10 +48,12 @@ def _read_bounds(conn: duckdb.DuckDBPyConnection, geocoded_fqn: str) -> list[flo
 def _read_elections(
     conn: duckdb.DuckDBPyConnection, geocoded_fqn: str, manifest: Manifest
 ) -> list[dict[str, Any]] | None:
-    """The version's election registry — picker options + the bit assignment the
-    compiler maps selected keys through. Read back from the `elections` table
-    assembly wrote, the single bit-assignment source. None when the dataset has
-    no voting-history-detail field."""
+    """The version's election registry — the voting-history filters' options
+    and the bit assignment the compiler maps selections through. Each entry
+    names its `election` (the key without its party), the picker's row for it.
+    Read back from the `elections` table assembly wrote, the single
+    bit-assignment source. None when the dataset has no voting-history-detail
+    field."""
     field = next(
         (fd for section in manifest.fields for fd in section if fd.filter_kind == "voting-history-detail"),
         None,
@@ -59,5 +61,17 @@ def _read_elections(
     if field is None:
         return None
     elections_fqn = f"{geocoded_fqn.rsplit('.', 1)[0]}.{ELECTIONS_TABLE}"
-    rows = conn.execute(f"SELECT key, year, type, bit FROM {elections_fqn} ORDER BY bit").fetchall()
-    return [{"value": key, "label": election_label(year, type_), "bit": bit} for key, year, type_, bit in rows]
+    rows = conn.execute(f"SELECT key, year, type, date, party, bit FROM {elections_fqn} ORDER BY bit").fetchall()
+    entries = [Election(key, year, type_, date, party, bit) for key, year, type_, date, party, bit in rows]
+    return [
+        {
+            "value": e.key,
+            "election": e.election,
+            "bit": e.bit,
+            "year": e.year,
+            "type": e.type,
+            "date": e.date,
+            "party": e.party,
+        }
+        for e in entries
+    ]

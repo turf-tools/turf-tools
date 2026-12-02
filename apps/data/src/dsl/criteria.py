@@ -17,6 +17,11 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from src.importers.base import Manifest
 
+from .elections import Election, ElectionGroup
+
+# The party of a primary ballot a voting-history filter can narrow to.
+BallotParty = Literal["democratic", "republican", "non_partisan"]
+
 # ---------------------------------------------------------------------------
 # Filter instances — what flows in the request body.
 # ---------------------------------------------------------------------------
@@ -91,32 +96,38 @@ class DateRangeFilter(BaseModel):
 
 
 class VotingHistoryCountFilter(BaseModel):
-    """Count of recent elections matching a type within a year window.
+    """Count of recent elections in a group within a year window.
 
-    ``primary`` covers both `primary` and `presidential_primary` canonical
-    types — the common meaning of "primary" when targeting voters.
+    ``primary`` and ``general`` count regular first rounds (a presidential
+    primary is a primary); ``runoff`` and ``special`` count every runoff and
+    every special election (see `elections.in_group`). ``party``, when set,
+    counts only that party's ballots in elections that have party ballots.
     """
 
     model_config = ConfigDict(populate_by_name=True)
 
     kind: Literal["voting-history-count"]
     key: str
-    type: Literal["primary", "general"]  # noqa: A003
+    type: ElectionGroup  # noqa: A003
+    party: BallotParty | None = None
     window_years: int = Field(validation_alias="windowYears")
     comparator: Literal["at_least", "exactly"]
     count: int
 
 
 class VotingHistoryDetailFilter(BaseModel):
-    """Membership in specific named elections, each identified by its stable key
-    (see `dsl/elections.py`), e.g. `2024-06-primary`. `mode` picks the set
-    semantics: ``any`` matches a person who voted in at least one selected
-    election (OR); ``all`` requires every selected election (AND)."""
+    """Membership in specific elections, each identified by its key without a
+    party (see `dsl/elections.py`), e.g. `2026-05-19-primary` or `2024-general`.
+    `mode` picks the set semantics: ``any`` matches a person who voted in at
+    least one selected election (OR); ``all`` requires every selected election
+    (AND). ``party``, when set, narrows each selected election that has party
+    ballots to that party's ballot."""
 
     kind: Literal["voting-history-detail"]
     key: str
     mode: Literal["any", "all"]
     elections: list[str]
+    party: BallotParty | None = None
 
 
 class AddressFilter(BaseModel):
@@ -304,17 +315,17 @@ class VotingHistoryCountFieldDef(BaseModel):
     kind: Literal["voting-history-count"]
     key: str  # catalog identifier, e.g. "voting_history_count"
     column: str  # the STRUCT[] column the masks were materialized from, e.g. "voting_history"
-    # The version's election registry (key→bit). Both clauses compile to bitwise
-    # tests on the `<column>_mask_<w>` columns; None means the version has no
-    # registry (compile raises).
-    bits: dict[str, int] | None = None
+    # The version's election registry. Both clauses compile to bitwise tests on
+    # the `<column>_mask_<w>` columns; None means the version has no registry
+    # (compile raises).
+    elections: list[Election] | None = None
 
 
 class VotingHistoryDetailFieldDef(BaseModel):
     kind: Literal["voting-history-detail"]
     key: str  # catalog identifier, e.g. "voting_history_detail"
     column: str  # the STRUCT[] column the masks were materialized from (shared with count)
-    bits: dict[str, int] | None = None
+    elections: list[Election] | None = None
 
 
 class AddressFieldDef(BaseModel):
@@ -392,13 +403,13 @@ def build_field_catalog(
     manifest: Manifest,
     custom_table: str | None = None,
     custom_fields: dict[str, str] | None = None,
-    election_bits: dict[str, int] | None = None,
+    elections: list[Election] | None = None,
 ) -> FieldCatalog:
     """Derive the compiler catalog from a dataset version's `Manifest`.
 
     Manifest `filter_kind` values mirror the compiler's `FieldDef` kinds 1:1, so
-    this is near-identity. `election_bits` is the resolved version's registry
-    (see `elections.election_bits`) and lands on the voting-history field defs.
+    this is near-identity. `elections` is the resolved version's registry (see
+    `elections.election_registry`) and lands on the voting-history field defs.
     """
     fields: dict[str, FieldDef] = {}
     key_groups: dict[str, str] = {}
@@ -424,11 +435,11 @@ def build_field_catalog(
             fields[key] = DateRangeFieldDef(kind="date-range", key=key)
         elif fd.filter_kind == "voting-history-count":
             fields[key] = VotingHistoryCountFieldDef(
-                kind="voting-history-count", key=key, column=fd.column or key, bits=election_bits
+                kind="voting-history-count", key=key, column=fd.column or key, elections=elections
             )
         elif fd.filter_kind == "voting-history-detail":
             fields[key] = VotingHistoryDetailFieldDef(
-                kind="voting-history-detail", key=key, column=fd.column or key, bits=election_bits
+                kind="voting-history-detail", key=key, column=fd.column or key, elections=elections
             )
         elif fd.filter_kind == "address":
             fields[key] = AddressFieldDef(kind="address", key="address")

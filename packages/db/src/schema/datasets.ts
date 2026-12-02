@@ -37,15 +37,29 @@ export type ImportFilter = { column: string; values: string[] };
 
 export type DatasetVersionStatus = "importing" | "ready" | "failed";
 
+// One entry of a version's election registry: an election, or one party's
+// ballot in a primary. `value` is the entry's key and `election` the election
+// it belongs to (the key without its party), so a primary's party ballots share
+// an `election`. `date` is set when the election is identified by date. `bit` is
+// the entry's position in the persons table's mask columns, which the data
+// server's filter compiler maps selections through.
+export type ElectionEntry = {
+  value: string;
+  election: string;
+  bit: number;
+  year: number;
+  type: string;
+  date: string | null;
+  party: string | null;
+};
+
 // Properties derived once from a version's data at import time and cached here,
 // so reads never recompute them over the (immutable) version's rows. Written by
 // the data server's `finalize_version` alongside `manifest`. `rowCount` is the
-// person count; `elections` backs the voting-history-detail filter's picker.
-// `bit` is the election's position in the persons table's mask columns, which
-// the data server's filter compiler maps selections through.
+// person count; `elections` backs the voting-history filters' pickers.
 export type DerivedMetadata = {
   rowCount?: number;
-  elections?: { value: string; label: string; bit?: number }[];
+  elections?: ElectionEntry[];
   // `[west, south, east, north]` of the geocoded persons — the frame maps
   // open on. Absent on versions imported before it was derived.
   bounds?: [number, number, number, number];
