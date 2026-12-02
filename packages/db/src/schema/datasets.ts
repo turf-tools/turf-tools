@@ -43,12 +43,25 @@ export type DatasetVersionStatus = "importing" | "ready" | "failed";
 // person count; `elections` backs the voting-history-detail filter's picker.
 // `bit` is the election's position in the persons table's mask columns, which
 // the data server's filter compiler maps selections through.
+export type GeocodingReason = "unparseable_house" | "wrong_zip" | "no_match";
+
+export type GeocodingMetadata = {
+  totalPersons: number;
+  matched: number;
+  unmatched: number;
+  matchPct: number;
+  byReason: { reason: GeocodingReason; count: number }[];
+};
+
 export type DerivedMetadata = {
   rowCount?: number;
   elections?: { value: string; label: string; bit?: number }[];
   // `[west, south, east, north]` of the geocoded persons — the frame maps
   // open on. Absent on versions imported before it was derived.
   bounds?: [number, number, number, number];
+  // Match-rate + categorized failures from import. Absent on versions
+  // imported before geocode diagnostics were retained.
+  geocoding?: GeocodingMetadata;
 };
 
 // An immutable, retained version of a dataset. Never deleted, so any pinned
@@ -65,7 +78,7 @@ export const datasetVersions = app.table(
     versionNumber: integer().notNull(),
     manifest: jsonb(),
     // Derived-once-at-import cache (see `DerivedMetadata`); read like `manifest`.
-    // Holds `rowCount`, `elections`, and `bounds`.
+    // Holds `rowCount`, `elections`, `bounds`, and `geocoding`.
     derivedMetadata: jsonb().$type<DerivedMetadata>(),
     // Path or URL per file the importer reads, keyed by its source keys.
     sources: jsonb().$type<Record<string, string>>(),

@@ -66,6 +66,7 @@ from src.tables import (
     dataset_version_schema,
     resolve,
     resolve_version,
+    resolve_version_by_id,
     table_fqn,
 )
 from src.timing import timed
@@ -1132,6 +1133,66 @@ async def reports_walks(req: _ReportRequest):
 async def reports_canvassers(req: _ReportRequest):
     """One row per claimed attestation with at least one attempt."""
     return await _report_response("canvassers", req)
+
+
+@app.get("/versions/{dataset_version_id}/geocode-failures")
+async def geocode_failures_export(dataset_version_id: str, org_slug: str = Query(..., alias="orgSlug")):
+    """CSV of categorized geocode failures for a dataset version the org can see.
+
+    Rows come from the retained `{schema}.geocode_failures` table written at
+    import. Versions imported before that table existed 404.
+    """
+
+    def work(conn: duckdb.DuckDBPyConnection) -> tuple[str, int]:
+        attach_operational_postgres(conn, settings)
+        granted = conn.execute(
+            f"""
+            SELECT 1
+            FROM {OPERATIONAL_PG_ALIAS}.app.dataset_versions v
+            JOIN {OPERATIONAL_PG_ALIAS}.app.dataset_organizations doj
+              ON doj.dataset_id = v.dataset_id
+            JOIN {OPERATIONAL_PG_ALIAS}.app.organizations o
+              ON o.organization_id = doj.organization_id
+            WHERE v.dataset_version_id = ?::UUID
+              AND o.slug = ?
+            """,
+            [dataset_version_id, org_slug],
+        ).fetchone()
+        if granted is None:
+            raise HTTPException(status_code=404, detail="Version not found")
+        version = resolve_version_by_id(conn, dataset_version_id)
+        failures_fqn = table_fqn(version.schema, "geocode_failures")
+        try:
+            conn.execute(f"DESCRIBE {failures_fqn}")
+        except duckdb.CatalogException as e:
+            raise HTTPException(status_code=404, detail="No geocode failures for this version") from e
+
+        fd, tmp_path = tempfile.mkstemp(suffix=".csv", prefix="geocode-failures-")
+        os.close(fd)
+        copy_sql = f"""
+            COPY (
+                SELECT external_id, first_name, last_name, address_line_1,
+                       city, state, zip5, reason, suggested_zip5
+                FROM {failures_fqn}
+                ORDER BY reason, zip5, external_id
+            ) TO '{tmp_path}' (FORMAT csv, HEADER)
+        """
+        try:
+            row = conn.execute(copy_sql).fetchone()
+        except Exception:
+            with suppress(OSError):
+                os.remove(tmp_path)
+            raise
+        return tmp_path, int(row[0]) if row else 0
+
+    tmp_path, row_count = await run_query(work)
+    return FileResponse(
+        tmp_path,
+        media_type="text/csv",
+        filename="geocode-failures.csv",
+        background=BackgroundTask(os.remove, tmp_path),
+        headers={"X-Export-Rows": str(row_count)},
+    )
 
 
 @app.post("/segments/export")

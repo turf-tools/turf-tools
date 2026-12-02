@@ -119,6 +119,7 @@ _FINAL_VARS = [
     "geo_extent",
     "persons_geocoded",
     "geocoding_summary",
+    "geocode_failures",
     "buildings_geocoded",
     "doors_geocoded",
     "tiger_tabblock_raw",
