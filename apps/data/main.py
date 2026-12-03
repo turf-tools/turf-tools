@@ -673,13 +673,13 @@ async def person_detail(req: _PersonDetailRequest):
     def work(conn: duckdb.DuckDBPyConnection) -> dict[str, Any]:
         version = resolve_version(conn, settings, req.org_slug)
         # Return every column (we don't have the manifest here to whitelist), minus a
-        # few internal geocoding/matching fields the detail pane never shows. These
-        # always exist on persons_geocoded, so EXCLUDE is safe.
+        # few internal geocoding/matching fields the detail pane never shows. A name
+        # filter rather than EXCLUDE, so a field an older version lacks is skipped.
         sql = resolve(
-            "SELECT * EXCLUDE ("
-            "voting_history, building_id, building_zip5, door_id, building_i, door_i, blockface_id, "
-            "match_score, position_source, latitude, longitude"
-            "), to_json(voting_history) AS voting_history "
+            "SELECT COLUMNS(c -> c NOT IN ("
+            "'voting_history', 'building_id', 'building_zip5', 'door_id', 'building_i', 'door_i', "
+            "'blockface_id', 'match_score', 'position_source', 'latitude', 'longitude'"
+            ")), to_json(voting_history) AS voting_history "
             "FROM {persons_geocoded} WHERE external_id = ? LIMIT 1",
             version.schema,
         )
