@@ -2,10 +2,11 @@
 
 The Bureau of Elections' FOIA exports, laid out per its "Voter Registration File
 Layout" (v08.01.2024) and "History File Layout" (v02.29.2024): quoted CSVs with
-a header row, each shipped alone in a zip. Both are read as Windows-1252: the voter
-list carries a few `’`, `–`, and `Š` in names and addresses, and history is
-ASCII, every row ending in a trailing comma. The statewide history arrives split into parts, so the
-history source takes a `.csv` or a `.zip` of any number of them.
+a header row, each shipped alone in a zip. Both are read as Windows-1252: the
+voter list carries a few `’`, `–`, and `Š` in names and addresses, and history
+is ASCII, every row ending in a trailing comma. The statewide history arrives
+split into parts, so the history source takes a `.csv` or a `.zip` of any
+number of them.
 
 Columns are matched by name from each file's own header (`raw_column_name`), so
 column order doesn't matter. Values are read faithfully: trimmed, blanks as NULL.

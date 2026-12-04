@@ -107,8 +107,8 @@ def _registration_sql(registration_table: str, filter: ImportFilter | None) -> s
 
 def mi_votes_query(registration_table: str, history_table: str, filter: ImportFilter | None = None) -> str:
     """SQL reducing raw history to one vote per voter per election, restricted to
-    the voters the filter keeps. Joined on voter ID alone, since a history row's
-    jurisdiction is wherever the voter lived at the time."""
+    the voters the filter keeps. Joined on voter ID alone: a history row's place
+    columns repeat the voter's current jurisdiction."""
     votes = f"""
     SELECT
         voter_id,
