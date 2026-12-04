@@ -26,6 +26,10 @@ tiger_cache/
 # OSM PBF cache (~700 MB; ad-hoc spike work, regeneratable via Geofabrik).
 osm_cache/
 
+# Staged voter-file uploads from the admin UI (POST /import-uploads) when
+# IMPORT_UPLOADS_DIR points at a project-local path instead of the temp default.
+import_uploads/
+
 # Voter-file fixtures are never committed — they hold real voter data
 # (PII). Local-only; ask a maintainer for the NYC pull the integration
 # test reads. Autocut battery inputs live here too; regenerate via
