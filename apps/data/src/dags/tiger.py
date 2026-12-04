@@ -15,6 +15,7 @@ county is fetched once and serves every later import that touches it.
 
 import json
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 from zipfile import ZipFile
@@ -60,19 +61,46 @@ def _current_version(conn: duckdb.DuckDBPyConnection) -> int:
     return conn.sql(f"FROM {GEO_CATALOG}.current_snapshot()").fetchone()[0]
 
 
+# Census's edge answers a burst of downloads (a statewide import fetches a file
+# per county) with 429, so those and 503s are retried after a backoff, or the
+# wait its `Retry-After` asks for, up to `_DOWNLOAD_ATTEMPTS` tries.
+_RETRY_STATUSES = (429, 503)
+_DOWNLOAD_ATTEMPTS = 6
+_MAX_RETRY_WAIT_S = 60.0
+
+
+def _retry_wait(exc: urllib.error.HTTPError, attempt: int) -> float:
+    """Seconds to wait before retrying after `exc` on 0-based `attempt`."""
+    retry_after = exc.headers.get("Retry-After", "") if exc.headers else ""
+    wait = float(retry_after) if retry_after.isdigit() else 2.0 ** (attempt + 1)
+    return min(wait, _MAX_RETRY_WAIT_S)
+
+
 def _download(url: str, path: Path) -> None:
     """Download *url* to *path*. No-ops if *path* already exists on disk (i.e. a
     prior successful download)."""
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.exists():
         return
-    # Census's Cloudflare edge rejects the default Python-urllib UA
-    # and caches the HTML rejection at the edge URL-keyed; the unique
-    # query param bypasses that cache. Census ignores unknown params.
-    fetch_url = f"{url}?_={int(time.time() * 1000)}"
-    req = urllib.request.Request(fetch_url, headers={"User-Agent": "Mozilla/5.0"})
-    with urllib.request.urlopen(req) as resp, open(path, "wb") as f:  # noqa: S310
-        f.write(resp.read())
+    # Download beside the target and rename, so an interrupted download never
+    # looks cached.
+    partial = path.with_name(f"{path.name}.part")
+    for attempt in range(_DOWNLOAD_ATTEMPTS):
+        # Census's Cloudflare edge rejects the default Python-urllib UA
+        # and caches the HTML rejection at the edge URL-keyed; the unique
+        # query param bypasses that cache. Census ignores unknown params.
+        fetch_url = f"{url}?_={int(time.time() * 1000)}"
+        req = urllib.request.Request(fetch_url, headers={"User-Agent": "Mozilla/5.0"})
+        try:
+            with urllib.request.urlopen(req) as resp, open(partial, "wb") as f:  # noqa: S310
+                f.write(resp.read())
+        except urllib.error.HTTPError as exc:
+            if exc.code not in _RETRY_STATUSES or attempt == _DOWNLOAD_ATTEMPTS - 1:
+                raise
+            time.sleep(_retry_wait(exc, attempt))
+            continue
+        partial.rename(path)
+        return
 
 
 def _download_and_extract(url: str, zip_path: Path, extract_dir: Path) -> None:
