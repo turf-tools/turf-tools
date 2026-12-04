@@ -308,13 +308,7 @@ class TestPersonsCandidates:
 
     def test_basic_match(self, synth):
         """One voter, one blockface, same zip + ≥ 2 token overlap + parity
-        match + in range → one candidate pair.
-
-        Note: `persons_candidates` requires ≥ 2 overlapping tokens. Voters
-        on single-word streets (`100 BROADWAY`) bypass this stage entirely
-        and get rescued via `osm_only_matches` instead. This test uses a
-        multi-token street to exercise the inverted-index matching path.
-        """
+        match + in range → one candidate pair."""
         conn, validated, bf = synth
         _insert_validated(conn, "v1", "100 WEST 42 STREET", zip5="10001")
         _insert_blockface(conn, "T1:left", "West 42 Street", 1, 199, number_type="even")
@@ -406,6 +400,41 @@ class TestPersonsCandidates:
         conn, validated, bf = synth
         _insert_validated(conn, "v1", "100 NORTH BROADWAY")
         _insert_blockface(conn, "T1:left", "South Broadway", 1, 199, number_type="even")
+        ref = self._run(conn, validated, bf)
+        assert conn.execute(f"SELECT count(*) FROM {ref.fqn}").fetchone()[0] == 0
+
+    def test_one_word_street_matches_its_road(self, synth):
+        """`CORBETT` carries no street type; its one word finds Corbett Ave."""
+        conn, validated, bf = synth
+        _insert_validated(conn, "v1", "11136 CORBETT", zip5="48213")
+        _insert_blockface(conn, "T1:left", "Corbett Ave", 11100, 11198, zip_code="48213", number_type="even")
+        ref = self._run(conn, validated, bf)
+        pairs = conn.execute(f"SELECT external_id, blockface_id FROM {ref.fqn}").fetchall()
+        assert pairs == [("v1", "T1:left")]
+
+    def test_one_word_street_on_a_line_with_two_names_matches(self, synth):
+        """TIGER files the same line as `Glenfield` and `Glenfield Ave`: one road."""
+        conn, validated, bf = synth
+        _insert_validated(conn, "v1", "14420 GLENFIELD", zip5="48213")
+        _insert_blockface(conn, "T1:left", "Glenfield", 14400, 14498, zip_code="48213", tiger_line_id="T1")
+        _insert_blockface(conn, "T1:left", "Glenfield Ave", 14400, 14498, zip_code="48213", tiger_line_id="T1")
+        ref = self._run(conn, validated, bf)
+        assert conn.execute(f"SELECT count(DISTINCT external_id) FROM {ref.fqn}").fetchone()[0] == 1
+
+    def test_one_word_street_with_two_roads_is_unmatched(self, synth):
+        """`BROADWAY` where West Broadway also covers the number could be either."""
+        conn, validated, bf = synth
+        _insert_validated(conn, "v1", "100 BROADWAY")
+        _insert_blockface(conn, "T1:left", "Broadway", 2, 198, tiger_line_id="T1")
+        _insert_blockface(conn, "T2:left", "West Broadway", 2, 198, tiger_line_id="T2")
+        ref = self._run(conn, validated, bf)
+        assert conn.execute(f"SELECT count(*) FROM {ref.fqn}").fetchone()[0] == 0
+
+    def test_one_generic_word_is_not_enough(self, synth):
+        """`BOULEVARD` alone names no street."""
+        conn, validated, bf = synth
+        _insert_validated(conn, "v1", "100 BOULEVARD")
+        _insert_blockface(conn, "T1:left", "Grand Boulevard", 2, 198)
         ref = self._run(conn, validated, bf)
         assert conn.execute(f"SELECT count(*) FROM {ref.fqn}").fetchone()[0] == 0
 
