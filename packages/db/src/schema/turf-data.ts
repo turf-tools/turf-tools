@@ -39,7 +39,7 @@ export type VotingHistoryEntry = {
   year: number;
   type: string;
   date: string | null;
-  method: string;
+  method: string | null;
 };
 
 export type TurfDataPerson = {

@@ -40,6 +40,19 @@ History joins on the 8-digit registration number and is keyed by date, with a pr
 
 The state ships one history file per election, by expiring link, so an Update builds on the version before it: the voter file left blank keeps that version's, and history supplied is added to its elections (see "Updates" below). Georgia does not register party; `Last Party Voted` is the party of the voter's last primary ballot, not enrollment, taken from history when a party ballot there is newer than the voter list's last vote, and `none` when there's no party ballot on record. Age comes from the birth year alone (`year_of_birth`), as the age reached this year. Precincts and county commission districts are numbered within each county, so they're stored with the county after the code, the way the file writes city council districts (`02F1-FULTON`, `3-FULTON`, `05-ATLANTA`); place names in all three are uppercase without spaces.
 
+### Michigan Voter File (`mi_voter_file`)
+
+The Bureau of Elections' Qualified Voter File FOIA export, laid out per its "Voter Registration File Layout" (v08.01.2024) and "History File Layout" (v02.29.2024): quoted CSVs with a header row, each of which the state ships alone in a zip. The 49 voter-list fields are in `mi_voter_file/decode.py`. Accepted formats are:
+
+- **Voter file** (required) — the `.csv`, or the state's `.zip` of it.
+- **Voter history** (optional) — a `.csv`, or a `.zip` of any number of them. Depending on size, the statewide history comes split into one or more parts, each in its own zip; zip the parts' CSVs together to import them as one.
+
+Both files are read as Windows-1252 and their columns are matched by name from each file's header. Rows whose field count doesn't match the header are skipped and logged (the export very rarely glues two records onto one line). If a voter is listed more than once we keep one record, the latest registration (also rare).
+
+Voter history in Michigan records only the date of each vote: no election type, method, or ballot party, so every entry's method is null. For type, rather than use the file provided by the state (which appears incomplete), we use the calendar. Regular elections fall on the Tuesday after the first Monday of May, August, and November: November is a `general` and August a `primary` in every year, odd years' consolidated local elections included; May's consolidated elections, and February's (its fourth Tuesday, until 2016), are `other`. The presidential primary is the fourth Tuesday of February or the second of March in a presidential year. Any other date is a `special`, except four special primaries the calendar can't tell apart, listed in `MI_SPECIAL_PRIMARIES`.
+
+Age comes from the birth year alone (`year_of_birth`). Jurisdictions (cities, townships) are filtered by the state's five-digit code (`22000` is Detroit), since township names repeat. Precincts are numbered within a jurisdiction (city, township), so they're stored after its statewide code (`22000-00101`); county commissioner districts already carry the county in the code (`3906`). A letter before a house number is an Upper Peninsula grid address and stays on the number (`N1835`), as does a one-letter suffix (`97A`); a `1/2` suffix becomes the half code, and other suffixes are dropped as typos.
+
 ## Adding an importer
 
 Each importer is a package here: `importer.py` defines the class (the `Importer` protocol in `base.py`), supporting stages sit beside it, and the class is registered in `registry.py`. The class declares its `LABEL`, the files it reads (`SOURCES`, each a key, label, description, and whether it's required), and the columns a dataset may be filtered on (`FILTERS`). The web reads all of this from the data server's `GET /importers`, so the import form, its checks, and the dataset page's labels need no web changes. `load` receives the files as a mapping keyed by `SOURCES` and calls `check_import_inputs` before reading anything.
