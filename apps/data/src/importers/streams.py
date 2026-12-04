@@ -154,12 +154,13 @@ def read_chunks(src: BinaryIO) -> Iterator[bytes]:
         yield chunk
 
 
-def _feed(chunks: Callable[[], Iterator[bytes]], dest_path: str, encoding: str, err: dict) -> None:
-    """Write `chunks()` decoded as `encoding`, re-encoded UTF-8, to `dest_path`
-    (a FIFO or file). Incremental decoder so multi-byte sequences split safely
-    across chunks; C1 control bytes dropped. Any failure stored in `err`."""
+def _feed(chunks: Callable[[], Iterator[bytes]], dest_path: str, encoding: str, errors: str, err: dict) -> None:
+    """Write `chunks()` decoded as `encoding` (with the codec's `errors`
+    handler), re-encoded UTF-8, to `dest_path` (a FIFO or file). Incremental
+    decoder so multi-byte sequences split safely across chunks; C1 control
+    bytes dropped. Any failure stored in `err`."""
     try:
-        decoder = codecs.getincrementaldecoder(encoding)()
+        decoder = codecs.getincrementaldecoder(encoding)(errors)
         with open(dest_path, "w", encoding="utf-8", newline="") as out:
             for chunk in chunks():
                 out.write(decoder.decode(chunk).translate(C1_STRIP_TABLE))
@@ -178,11 +179,13 @@ def stream_text_to_table(
     conn: duckdb.DuckDBPyConnection,
     *,
     encoding: str,
+    errors: str = "strict",
     append: bool = False,
 ) -> None:
     """`CREATE OR REPLACE TABLE table_fqn AS select_sql(path)`, where `path` is a
     UTF-8 text stream of `chunks()` decoded as `encoding`; with `append`,
-    `INSERT INTO table_fqn select_sql(path)`.
+    `INSERT INTO table_fqn select_sql(path)`. `errors` is the codec's handler
+    for bytes `encoding` leaves undefined (`ignore` drops them).
 
     Streams through a FIFO (macOS/Linux) so the text never sits on disk; falls
     back to a temp file where FIFOs aren't available. `chunks` is called once,
@@ -195,10 +198,10 @@ def stream_text_to_table(
     try:
         if use_fifo:
             os.mkfifo(stream_path)
-            feeder = threading.Thread(target=_feed, args=(chunks, stream_path, encoding, err), daemon=True)
+            feeder = threading.Thread(target=_feed, args=(chunks, stream_path, encoding, errors, err), daemon=True)
             feeder.start()
         else:
-            _feed(chunks, stream_path, encoding, err)
+            _feed(chunks, stream_path, encoding, errors, err)
             if "exc" in err:
                 raise err["exc"]
 

@@ -27,6 +27,7 @@ import time
 
 import duckdb
 from src.addressing import (
+    GENERIC_STREET_TOKENS,
     canonical_key_sql,
     housenumber_display_sql,
     housenumber_norm_sql,
@@ -82,7 +83,11 @@ def refined_positions(
          centroid; node = doorway). A voter with no match in their ZIP
          takes the address with their `(canonical_key, housenumber)`
          nearest their matched blockface, within `NEARBY_MATCH_M` and
-         whatever its ZIP (see `src/osm_lookup.py`).
+         whatever its ZIP (see `src/osm_lookup.py`). A voter still
+         unmatched takes an OSM address with their house number whose
+         street is one word of their TIGER street's name (`Esplanade` for
+         `Esplanade Ave`), within `NEARBY_MATCH_M` of their blockface, when
+         no other road with that word lies within `NEARBY_MATCH_M` of it.
       2. If matched AND the building centroid is inside an OSM
          `landuse=residential` polygon (large residential complexes
          where individual buildings sit well off any road), use the
@@ -231,32 +236,102 @@ def refined_positions(
         )
         WHERE rn = 1
     """)
+    # A voter still unmatched takes an OSM address whose street is one word
+    # of their TIGER street's name, with their house number, near their
+    # blockface, unless another road with that word is near it too: names
+    # on the voter's own TIGER line are their road.
+    generic = "[" + ", ".join(f"'{t}'" for t in GENERIC_STREET_TOKENS) + "]"
+    conn.execute(f"""
+        CREATE OR REPLACE TEMP TABLE _voter_one_word AS
+        WITH missed AS (
+            SELECT z.external_id, z.tiger_line_id, z.housenumber_norm, z.crs,
+                   ST_Transform(z.bf_geom, 'OGC:CRS84', z.crs) AS bf_m,
+                   u.word
+            FROM _voter_by_zip z,
+                 UNNEST(string_split(z.canonical_key, '|')) AS u(word)
+            WHERE z.osm_lat IS NULL
+              AND z.canonical_key LIKE '%|%'
+              AND z.external_id NOT IN (SELECT external_id FROM _voter_nearby)
+              AND NOT list_contains({generic}, u.word)
+        ),
+        candidates AS (
+            SELECT m.external_id, m.tiger_line_id, m.crs, m.word,
+                   a.osm_id, a.kind, a.lat, a.lon, a.street, a.housenumber, a.in_residential_complex,
+                   ST_Distance(m.bf_m, ST_Transform(ST_Point(a.lon, a.lat), 'OGC:CRS84', m.crs)) AS d_m
+            FROM missed m
+            JOIN {oak} a
+              ON a.canonical_key    = m.word
+             AND a.housenumber_norm = m.housenumber_norm
+        ),
+        near AS (SELECT * FROM candidates WHERE d_m <= {NEARBY_MATCH_M}),
+        own_names AS (
+            SELECT tiger_line_id, list(DISTINCT full_name) AS names
+            FROM {bf_}
+            WHERE tiger_line_id IN (SELECT DISTINCT tiger_line_id FROM near)
+            GROUP BY 1
+        ),
+        word_roads AS (
+            SELECT full_name, street_tokens_lookup, geom
+            FROM {bf_}
+            WHERE list_has_any(street_tokens_lookup, (SELECT list(DISTINCT word) FROM near))
+        ),
+        other_road AS (
+            SELECT DISTINCT n.external_id, n.osm_id
+            FROM near n
+            JOIN own_names o USING (tiger_line_id)
+            JOIN word_roads b
+              ON list_contains(b.street_tokens_lookup, n.word)
+             AND n.lon BETWEEN ST_XMin(b.geom) - 0.003 AND ST_XMax(b.geom) + 0.003
+             AND n.lat BETWEEN ST_YMin(b.geom) - 0.003 AND ST_YMax(b.geom) + 0.003
+            WHERE NOT list_contains(o.names, b.full_name)
+              AND ST_Distance(
+                    ST_Transform(b.geom, 'OGC:CRS84', n.crs),
+                    ST_Transform(ST_Point(n.lon, n.lat), 'OGC:CRS84', n.crs)
+                  ) <= {NEARBY_MATCH_M}
+        )
+        SELECT external_id, lat AS osm_lat, lon AS osm_lon, street AS osm_street,
+               housenumber AS osm_housenumber, osm_id, kind AS osm_kind,
+               in_residential_complex AS in_complex
+        FROM (
+            SELECT *, ROW_NUMBER() OVER (PARTITION BY external_id ORDER BY d_m, osm_id) AS rn
+            FROM near
+            ANTI JOIN other_road USING (external_id, osm_id)
+        )
+        WHERE rn = 1
+    """)
     conn.execute("""
         CREATE OR REPLACE TEMP TABLE _voter_with_osm AS
         SELECT z.* REPLACE (
-                   COALESCE(z.osm_lat, n.osm_lat) AS osm_lat,
-                   COALESCE(z.osm_lon, n.osm_lon) AS osm_lon,
-                   CASE WHEN z.osm_lat IS NULL THEN n.osm_street ELSE z.osm_street END AS osm_street,
-                   CASE WHEN z.osm_lat IS NULL THEN n.osm_housenumber ELSE z.osm_housenumber END
+                   COALESCE(z.osm_lat, n.osm_lat, w.osm_lat) AS osm_lat,
+                   COALESCE(z.osm_lon, n.osm_lon, w.osm_lon) AS osm_lon,
+                   CASE WHEN z.osm_lat IS NOT NULL THEN z.osm_street
+                        WHEN n.osm_lat IS NOT NULL THEN n.osm_street ELSE w.osm_street END AS osm_street,
+                   CASE WHEN z.osm_lat IS NOT NULL THEN z.osm_housenumber
+                        WHEN n.osm_lat IS NOT NULL THEN n.osm_housenumber ELSE w.osm_housenumber END
                        AS osm_housenumber,
-                   CASE WHEN z.osm_lat IS NULL THEN n.osm_id ELSE z.osm_id END AS osm_id,
-                   CASE WHEN z.osm_lat IS NULL THEN n.osm_kind ELSE z.osm_kind END AS osm_kind,
-                   CASE WHEN z.osm_lat IS NULL THEN COALESCE(n.in_complex, false) ELSE z.in_complex END
-                       AS in_complex
+                   CASE WHEN z.osm_lat IS NOT NULL THEN z.osm_id
+                        WHEN n.osm_lat IS NOT NULL THEN n.osm_id ELSE w.osm_id END AS osm_id,
+                   CASE WHEN z.osm_lat IS NOT NULL THEN z.osm_kind
+                        WHEN n.osm_lat IS NOT NULL THEN n.osm_kind ELSE w.osm_kind END AS osm_kind,
+                   CASE WHEN z.osm_lat IS NOT NULL THEN z.in_complex
+                        WHEN n.osm_lat IS NOT NULL THEN COALESCE(n.in_complex, false)
+                        ELSE COALESCE(w.in_complex, false) END AS in_complex
                )
         FROM _voter_by_zip z
         LEFT JOIN _voter_nearby n USING (external_id)
+        LEFT JOIN _voter_one_word w USING (external_id)
     """)
-    n_by_zip, n_nearby, n_total = conn.execute("""
+    n_by_zip, n_nearby, n_one_word, n_total = conn.execute("""
         SELECT (SELECT count(*) FROM _voter_by_zip WHERE osm_lat IS NOT NULL),
                (SELECT count(*) FROM _voter_nearby),
+               (SELECT count(*) FROM _voter_one_word),
                (SELECT count(*) FROM _voter_with_osm)
     """).fetchone()
-    n_matched = n_by_zip + n_nearby
+    n_matched = n_by_zip + n_nearby + n_one_word
     print(
         f"  {n_matched:,}/{n_total:,} voters got an OSM match "
-        f"({100.0 * n_matched / max(n_total, 1):.1f}%; {n_nearby:,} by location, ZIP aside) "
-        f"in {time.time() - t0:.1f}s"
+        f"({100.0 * n_matched / max(n_total, 1):.1f}%; {n_nearby:,} by location, ZIP aside; "
+        f"{n_one_word:,} by a one-word street) in {time.time() - t0:.1f}s"
     )
 
     print("  computing fractions + final positions…")

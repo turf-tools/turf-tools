@@ -33,21 +33,28 @@ NY_REGISTRATION_STATUSES: dict[str, str] = {
     "17": "preregistered",
 }
 
-# New York BOE county code → 5-digit county FIPS (state 36 + county), so the
-# geo extent loads each voter's own county. BOE codes run alphabetically
-# with St. Lawrence after Seneca; FIPS files it as "Saint", before Saratoga.
-NY_COUNTY_FIPS: dict[str, str] = {
-    "01": "36001", "02": "36003", "03": "36005", "04": "36007", "05": "36009", "06": "36011",
-    "07": "36013", "08": "36015", "09": "36017", "10": "36019", "11": "36021", "12": "36023",
-    "13": "36025", "14": "36027", "15": "36029", "16": "36031", "17": "36033", "18": "36035",
-    "19": "36037", "20": "36039", "21": "36041", "22": "36043", "23": "36045", "24": "36047",
-    "25": "36049", "26": "36051", "27": "36053", "28": "36055", "29": "36057", "30": "36059",
-    "31": "36061", "32": "36063", "33": "36065", "34": "36067", "35": "36069", "36": "36071",
-    "37": "36073", "38": "36075", "39": "36077", "40": "36079", "41": "36081", "42": "36083",
-    "43": "36085", "44": "36087", "45": "36091", "46": "36093", "47": "36095", "48": "36097",
-    "49": "36099", "50": "36089", "51": "36101", "52": "36103", "53": "36105", "54": "36107",
-    "55": "36109", "56": "36111", "57": "36113", "58": "36115", "59": "36117", "60": "36119",
-    "61": "36121", "62": "36123",
+# BOE county code → (county name, 5-digit Census county FIPS). BOE codes run
+# alphabetically with St. Lawrence after Seneca; FIPS files it as "Saint",
+# before Saratoga. Names and FIPS from the Census Bureau's 2020 New York county
+# list.
+NY_COUNTIES: dict[str, tuple[str, str]] = {
+    "01": ("Albany", "36001"), "02": ("Allegany", "36003"), "03": ("Bronx", "36005"), "04": ("Broome", "36007"),
+    "05": ("Cattaraugus", "36009"), "06": ("Cayuga", "36011"), "07": ("Chautauqua", "36013"),
+    "08": ("Chemung", "36015"), "09": ("Chenango", "36017"), "10": ("Clinton", "36019"), "11": ("Columbia", "36021"),
+    "12": ("Cortland", "36023"), "13": ("Delaware", "36025"), "14": ("Dutchess", "36027"), "15": ("Erie", "36029"),
+    "16": ("Essex", "36031"), "17": ("Franklin", "36033"), "18": ("Fulton", "36035"), "19": ("Genesee", "36037"),
+    "20": ("Greene", "36039"), "21": ("Hamilton", "36041"), "22": ("Herkimer", "36043"),
+    "23": ("Jefferson", "36045"), "24": ("Kings", "36047"), "25": ("Lewis", "36049"), "26": ("Livingston", "36051"),
+    "27": ("Madison", "36053"), "28": ("Monroe", "36055"), "29": ("Montgomery", "36057"), "30": ("Nassau", "36059"),
+    "31": ("New York", "36061"), "32": ("Niagara", "36063"), "33": ("Oneida", "36065"), "34": ("Onondaga", "36067"),
+    "35": ("Ontario", "36069"), "36": ("Orange", "36071"), "37": ("Orleans", "36073"), "38": ("Oswego", "36075"),
+    "39": ("Otsego", "36077"), "40": ("Putnam", "36079"), "41": ("Queens", "36081"), "42": ("Rensselaer", "36083"),
+    "43": ("Richmond", "36085"), "44": ("Rockland", "36087"), "45": ("Saratoga", "36091"),
+    "46": ("Schenectady", "36093"), "47": ("Schoharie", "36095"), "48": ("Schuyler", "36097"),
+    "49": ("Seneca", "36099"), "50": ("St. Lawrence", "36089"), "51": ("Steuben", "36101"),
+    "52": ("Suffolk", "36103"), "53": ("Sullivan", "36105"), "54": ("Tioga", "36107"), "55": ("Tompkins", "36109"),
+    "56": ("Ulster", "36111"), "57": ("Warren", "36113"), "58": ("Washington", "36115"), "59": ("Wayne", "36117"),
+    "60": ("Westchester", "36119"), "61": ("Wyoming", "36121"), "62": ("Yates", "36123"),
 }  # fmt: skip
 
 # New York encodes party as (ENROLLMENT, OTHERPARTY); flatten the two-step
@@ -132,6 +139,7 @@ def ny_sboe_transformation_query(
 
     enrollment_sql = _enrollment_case_sql()
 
+    county_fips = {code: fips for code, (_, fips) in NY_COUNTIES.items()}
     return f"""
 SELECT
     raw.sboeid AS external_id,
@@ -178,7 +186,7 @@ SELECT
     coalesce({case_from_map("raw.status", NY_REGISTRATION_STATUSES)}, 'unknown') AS registration_status,
     {_iso_date_sql("raw.lastvoterdate")} AS last_voted_date,
     raw.countycode AS county_code,
-    {case_from_map("raw.countycode", NY_COUNTY_FIPS)} AS county_fips,
+    {case_from_map("raw.countycode", county_fips)} AS county_fips,
     -- `precinct` is the smallest political unit. NYC uses the
     -- "AA-EEE" assembly+election composite; a bare ED is
     -- meaningless across assembly districts.

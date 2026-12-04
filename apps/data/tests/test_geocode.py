@@ -489,6 +489,66 @@ class TestRefinedPositionsNearbyMatch:
         assert abs(lon - -73.995) < 0.0005
 
 
+class TestRefinedPositionsOneWordOsmStreet:
+    """A voter on TIGER's `Esplanade Ave` takes the OSM address `100 Esplanade`
+    near their blockface, unless another road with that word is near it too."""
+
+    BF = "LINESTRING(-74.01 40.75, -73.99 40.75)"  # ~1.7 km along 40.75 N
+
+    def _voter(self, conn):
+        _insert_decomposed(conn, "v1", 100, "ESPLANADE AVE")
+        _insert_best_match(conn, "v1", "T1:left", "Esplanade Ave", 100, bf_geom=self.BF)
+        _insert_blockface(conn, "T1:left", "Esplanade Ave", geom=self.BF)
+
+    def _run(self, conn, pd, pbm, bf, obl):
+        ref = geocode.refined_positions(
+            persons_best_match=pbm,
+            persons_decomposed=pd,
+            blockface_final=bf,
+            osm_addresses_keyed=obl,
+            schema=ORG,
+            conn=conn,
+        )
+        return conn.execute(f"SELECT position_source, osm_id FROM {ref.fqn}").fetchone()
+
+    def test_one_word_osm_street_matches(self, synth):
+        conn, pd, pbm, bf, obl, _ = synth
+        self._voter(conn)
+        # ~33 m north of the line, no ZIP.
+        _insert_osm_building(conn, "esplanade", "100", lat=40.7503, lon=-74.0, zip_code=None, street="Esplanade")
+        assert self._run(conn, pd, pbm, bf, obl) == ("osm_matched", 1)
+
+    def test_another_name_on_the_same_line_is_the_same_road(self, synth):
+        conn, pd, pbm, bf, obl, _ = synth
+        self._voter(conn)
+        _insert_blockface(conn, "T1:left", "Esplanade", geom=self.BF)
+        _insert_osm_building(conn, "esplanade", "100", lat=40.7503, lon=-74.0, zip_code=None, street="Esplanade")
+        assert self._run(conn, pd, pbm, bf, obl)[0] == "osm_matched"
+
+    def test_another_road_with_the_word_nearby_blocks_the_match(self, synth):
+        conn, pd, pbm, bf, obl, _ = synth
+        self._voter(conn)
+        # Esplanade Pl ~55 m north, ~22 m from the OSM point.
+        _insert_blockface(conn, "T2:left", "Esplanade Pl", geom="LINESTRING(-74.01 40.7505, -73.99 40.7505)")
+        _insert_osm_building(conn, "esplanade", "100", lat=40.7503, lon=-74.0, zip_code=None, street="Esplanade")
+        assert self._run(conn, pd, pbm, bf, obl)[0] == "tiger_only"
+
+    def test_one_word_osm_street_beyond_the_limit_does_not_match(self, synth):
+        conn, pd, pbm, bf, obl, _ = synth
+        self._voter(conn)
+        # ~220 m north of the line.
+        _insert_osm_building(conn, "esplanade", "100", lat=40.752, lon=-74.0, zip_code=None, street="Esplanade")
+        assert self._run(conn, pd, pbm, bf, obl)[0] == "tiger_only"
+
+    def test_the_exact_street_wins_over_a_one_word_street(self, synth):
+        conn, pd, pbm, bf, obl, _ = synth
+        self._voter(conn)
+        key = _canonical_key(conn, "Esplanade Ave")
+        _insert_osm_building(conn, "esplanade", "100", lat=40.7501, lon=-74.0, zip_code=None, osm_id=1)
+        _insert_osm_building(conn, key, "100", lat=40.7505, lon=-74.002, zip_code=None, osm_id=2)
+        assert self._run(conn, pd, pbm, bf, obl) == ("osm_matched", 2)
+
+
 # ---------------------------------------------------------------------------
 # osm_only_matches — TIGER-miss rescue
 # ---------------------------------------------------------------------------

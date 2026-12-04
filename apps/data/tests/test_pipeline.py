@@ -34,24 +34,24 @@ from src.dags import aggregate, assembly, geocode, matching, osm, tiger
 from src.import_progress import NullProgress
 from src.importers.ny_voter_file import NyVoterFileImporter
 
-VOTER_FILE = Path(__file__).resolve().parents[1] / "fixtures" / "ny-voters-2026-03-08-nyc.parquet"
+VOTER_FILE = Path(__file__).resolve().parents[1] / "fixtures" / "states" / "ny" / "ny-voters-2026-03-08-nyc.parquet"
 
 
-# Golden numbers captured 2026-11-12 against the full NYC fixture.
+# Golden numbers captured 2026-12-03 against the full NYC fixture.
 # Re-baseline (with an explanation in the PR description) when an
 # intentional pipeline change shifts them.
 GOLDEN = {
     "total_persons": 5_360_017,
-    "matched": 5_294_510,
-    "unmatched": 65_507,
-    "match_pct": 98.78,
-    "matched_osm_road_projected": 3_924_906,
-    "matched_osm_complex": 730_919,
-    "matched_osm_off_segment": 115_497,
-    "matched_tiger_only": 418_930,
-    "matched_osm_only": 104_258,
-    "buildings": 764_781,
-    "doors": 3_035_128,
+    "matched": 5_321_116,
+    "unmatched": 38_901,
+    "match_pct": 99.27,
+    "matched_osm_road_projected": 3_961_537,
+    "matched_osm_complex": 736_035,
+    "matched_osm_off_segment": 117_576,
+    "matched_tiger_only": 424_060,
+    "matched_osm_only": 81_908,
+    "buildings": 771_631,
+    "doors": 2_876_175,
 }
 
 # Widened NYC envelope. The narrower commonly-cited bbox (-74.3 to -73.7)

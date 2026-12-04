@@ -39,6 +39,7 @@ import {
 } from "~/lib/filters";
 import { electionsQuery } from "~/lib/queries/elections";
 import { manifestQuery } from "~/lib/queries/manifest";
+import { textMultiNormalizer } from "~/lib/filter-normalizers";
 import { questionsWithOptionsQuery } from "~/lib/queries/questions";
 import { findCyclicSegmentIds, type SegmentLike } from "~/lib/segment-refs";
 import { titleCase } from "~/lib/display-case";
@@ -215,49 +216,6 @@ function ContactFilterEditor({
   );
 }
 
-// NYC precincts canonicalize as `AA-EEE` (zero-padded AD, dash, zero-padded ED).
-// Accept compact 5-digit input as a shortcut.
-const nyPrecinct = (v: string) => (/^\d{5}$/.test(v) ? `${v.slice(0, 2)}-${v.slice(2)}` : v);
-
-// Florida precincts are stored county-prefixed (`DAD-135`, `BRO-Q043`).
-// Accept any case and separator, and drop a `.N` split suffix copied from a
-// polling-place list.
-const flPrecinct = (v: string) => {
-  const m = /^([a-z]{3})[\s-]*([a-z0-9]+?)(?:\.\d+)?$/i.exec(v);
-  return m ? `${m[1]!.toUpperCase()}-${m[2]!.toUpperCase()}` : v;
-};
-
-// Georgia precincts, county commission districts, city council districts, and
-// municipal school board districts are stored code first, then the county or
-// city spelled without spaces (`02F1-FULTON`, `3-BENHILL`, `05-ATLANTA`,
-// `1-ATLANTA`). Accept any case, a place written with spaces, and a space or
-// hyphen between code and place.
-const gaPlaceLocal = (v: string) => {
-  const m = /^([a-z0-9]+)\s*[\s-]\s*([a-z][a-z ]*)$/i.exec(v);
-  return m ? `${m[1]!.toUpperCase()}-${m[2]!.replace(/ /g, "").toUpperCase()}` : v;
-};
-
-// Georgia districts are three digits with leading zeros (`058`).
-const gaDistrict = (v: string) => (/^\d{1,2}$/.test(v) ? v.padStart(3, "0") : v);
-
-// Per-(dataset type, field) normalizer for text-multi values. Run on each
-// token at commit time so the canonical form is what gets stored and
-// queried. Anything the normalizer doesn't recognize passes through
-// unchanged so the user can see the bad value and correct it.
-const NORMALIZERS: Record<string, Record<string, (v: string) => string>> = {
-  ny_voter_file: { precinct: nyPrecinct },
-  fl_voter_file: { precinct: flPrecinct },
-  ga_voter_file: {
-    precinct: gaPlaceLocal,
-    county_commission_district: gaPlaceLocal,
-    city_council_district: gaPlaceLocal,
-    municipal_school_board_district: gaPlaceLocal,
-    congressional_district: gaDistrict,
-    senate_district: gaDistrict,
-    house_district: gaDistrict,
-  },
-};
-
 function TextMultiFilterEditor({
   filter,
   onChange,
@@ -271,7 +229,7 @@ function TextMultiFilterEditor({
   const [local, setLocal] = useState(filter.values.join(", "));
   useEffect(() => setLocal(filter.values.join(", ")), [filter.values]);
   const { data: active } = useQuery(manifestQuery());
-  const normalize = NORMALIZERS[active?.importer ?? ""]?.[filter.key] ?? ((v: string) => v);
+  const normalize = textMultiNormalizer(active?.importer, filter.key);
   const commit = () => {
     const tokens = local
       .split(",")

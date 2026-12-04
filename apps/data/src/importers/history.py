@@ -71,8 +71,8 @@ def election_date_key_sql(date: str, type_: str, party: str) -> str:
 def one_vote_per_election_sql(votes_sql: str) -> str:
     """SQL keeping one vote per voter per election from `votes_sql`, a query
     yielding `voter_id`, `election_date` (DATE), `type`, `method`, and `party`
-    (NULL when the source records none). Rows missing any of the first three are
-    dropped. A ballot party is kept only on primaries; where one voter's rows
+    (the last two NULL when the source records none). Rows missing any of the
+    first three are dropped. A ballot party is kept only on primaries; where one voter's rows
     for an election disagree, the alphabetically first party wins."""
     rank = " ".join(f"WHEN '{method}' THEN {i}" for i, method in enumerate(METHOD_PRIORITY))
     primaries = ", ".join(f"'{t}'" for t in primary_types())

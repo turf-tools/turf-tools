@@ -190,7 +190,11 @@ def persons_candidates(
        Street" and "East 11 Street" both have `[east, street]` in
        common but aren't the same street. The all-generic exception
        keeps voters at streets like "WEST DRIVE" where there's nothing
-       distinctive to disambiguate against.
+       distinctive to disambiguate against. A voter whose street is one
+       distinctive word (`100 BROADWAY`, `11136 CORBETT`) needs only that
+       word, and matches only when every candidate is the same road:
+       names that share no TIGER line between them (Broadway and West
+       Broadway both covering the number) leave the voter unmatched.
     6. Directional tokens compatible: opposing cardinals (N/S or E/W)
        on the two sides are rejected.
     7. Street numbers agree: when both names carry a number, they share
@@ -340,7 +344,8 @@ def persons_candidates(
     """)
 
     # Hydrate the (voter, blockface) ID pairs back into full rows and
-    # apply the remaining filters: overall token overlap ≥ 2,
+    # apply the remaining filters: overall token overlap ≥ 2 (or the
+    # one distinctive word of a one-word street),
     # opposing-cardinal rejection, and the house-range + prefix
     # predicate. Re-applying the range/prefix predicate is critical
     # because `_blockfaces_for_match` can have multiple rows sharing
@@ -368,7 +373,10 @@ def persons_candidates(
         FROM _candidate_pairs c
         JOIN _persons_for_match  p ON p.external_id = c.external_id
         JOIN _blockfaces_for_match b ON b.blockface_id = c.blockface_id
-        WHERE len(list_intersect(p.street_name_tokens, b.street_tokens_match)) >= 2
+        WHERE (
+                len(list_intersect(p.street_name_tokens, b.street_tokens_match)) >= 2
+             OR (len(p.street_name_tokens) = 1 AND len(p.distinctive_tokens) = 1)
+          )
           AND NOT (
               (p.has_n AND b.has_s) OR (p.has_s AND b.has_n)
               OR (p.has_e AND b.has_w) OR (p.has_w AND b.has_e)
@@ -382,6 +390,26 @@ def persons_candidates(
                 p.house_number BETWEEN b.from_house_num AND b.to_house_num
              OR p.house_number BETWEEN b.to_house_num   AND b.from_house_num
           )
+    """)
+
+    # A one-word street matches only one road. TIGER files some lines
+    # under two names (`Glenfield` and `Glenfield Ave`); names that share
+    # a line are the same road, names that share none are different roads.
+    conn.execute(f"""
+        DELETE FROM {fqn}
+        WHERE external_id IN (
+            WITH one_word AS (
+                SELECT c.external_id, c.full_name, list(DISTINCT c.tiger_line_id) AS lines
+                FROM {fqn} c
+                JOIN _persons_for_match p USING (external_id)
+                WHERE len(p.street_name_tokens) = 1
+                GROUP BY c.external_id, c.full_name
+            )
+            SELECT a.external_id
+            FROM one_word a
+            JOIN one_word b ON b.external_id = a.external_id AND b.full_name > a.full_name
+            WHERE NOT list_has_any(a.lines, b.lines)
+        )
     """)
 
     version = _current_version(conn)
