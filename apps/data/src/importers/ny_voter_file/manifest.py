@@ -10,6 +10,7 @@ manifest.
 from __future__ import annotations
 
 from src.importers.base import EnumValue, FieldDef, Manifest
+from src.importers.ny_voter_file.transform import NY_COUNTIES
 
 
 def _enum(value: str, label: str) -> EnumValue:
@@ -37,14 +38,7 @@ NY_MANIFEST = Manifest(
                 column="county_code",
                 label="County",
                 filter_kind="enum",
-                # Field is canonical; values are New York-local (5 BOE county codes → boroughs).
-                values=[
-                    _enum("03", "Bronx"),
-                    _enum("24", "Kings"),
-                    _enum("31", "New York"),
-                    _enum("41", "Queens"),
-                    _enum("43", "Richmond"),
-                ],
+                values=[_enum(code, name) for code, (name, _) in sorted(NY_COUNTIES.items(), key=lambda c: c[1][0])],
             ),
             FieldDef(
                 column="gender",
