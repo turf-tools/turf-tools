@@ -77,7 +77,7 @@ def test_a_filtered_dataset_keeps_only_its_rows(conn) -> None:
 
 def test_a_base_without_the_stored_table_says_so(conn) -> None:
     conn.execute("CREATE SCHEMA empty_v1")
-    with pytest.raises(SourceUnreadableError, match="no stored voter file"):
+    with pytest.raises(SourceUnreadableError, match="no stored voter list"):
         _ga(conn, "ga_v2", {"history": str(GA_SAMPLE / "history.csv")}, base="empty_v1")
 
 
@@ -90,7 +90,7 @@ def test_a_replace_source_left_blank_is_empty_on_update(conn) -> None:
 
 
 def test_a_kept_source_is_required_only_on_a_first_import() -> None:
-    with pytest.raises(InvalidImportSourcesError, match="Missing Voter file"):
+    with pytest.raises(InvalidImportSourcesError, match="Missing Voter list"):
         check_import_inputs(GaVoterFileImporter, {"history": "h.csv"}, None)
     check_import_inputs(GaVoterFileImporter, {"history": "h.csv"}, None, update=True)
     with pytest.raises(InvalidImportSourcesError, match="Missing Voter detail"):

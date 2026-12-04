@@ -53,7 +53,7 @@ class GaVoterFileImporter:
     SOURCES = (
         SourceSpec(
             key="file",
-            label="Voter file",
+            label="Voter list",
             description="URL of a .csv or .parquet file",
             on_update="keep",
             table="persons_raw",

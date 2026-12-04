@@ -43,13 +43,13 @@ class MiVoterFileImporter:
     SOURCES = (
         SourceSpec(
             key="file",
-            label="Voter file",
+            label="Voter list",
             description="URL of a .csv or .zip file",
         ),
         SourceSpec(
             key="history",
             label="Voter history",
-            description="URL of a .csv file or .zip file",
+            description="URL of a .csv or .zip file",
             required=False,
         ),
     )
