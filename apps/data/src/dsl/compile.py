@@ -390,12 +390,13 @@ def _custom_pred(
             raise CriteriaError(f"Field {f.key} is not a code field")
         # Whole-value match against the typed-in list — the point of the type
         # is that "3" doesn't match "13" the way the Text substring would.
-        vals = [v.strip() for v in f.values if v.strip()]
+        # Case doesn't matter, as for any text-multi filter.
+        vals = [v.strip().upper() for v in f.values if v.strip()]
         if not vals:
             return ""
         placeholders = ", ".join("?" for _ in vals)
         params.extend(vals)
-        return f"{col} IN ({placeholders})"
+        return f"upper({col}) IN ({placeholders})"
     if isinstance(f, TextFilter):
         if def_.kind != "text":
             raise CriteriaError(f"Field {f.key} is not a text field")
@@ -511,13 +512,14 @@ def _email_clause(f: EmailFilter, def_: FieldDef | CustomFieldDef, params: list[
 def _text_multi_clause(f: TextMultiFilter, def_: FieldDef, params: list[Any]) -> str:
     if not isinstance(def_, TextMultiFieldDef):
         raise CriteriaError(f"Field {f.key} is not a text-multi field")
-    vals = [v.strip() for v in f.values if v.strip()]
+    # Whole values, matched whatever their case: the file's `ATLANTA` is the
+    # typed `Atlanta`.
+    vals = [v.strip().upper() for v in f.values if v.strip()]
     if not vals:
         return ""
-    expr = f.key
     placeholders = ", ".join("?" for _ in vals)
     params.extend(vals)
-    return f"{expr} IN ({placeholders})"
+    return f"upper({f.key}) IN ({placeholders})"
 
 
 def _date_range_clause(f: DateRangeFilter, def_: FieldDef, params: list[Any]) -> str:

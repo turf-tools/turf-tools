@@ -145,8 +145,21 @@ def test_text_multi_filter_on_top_level_column() -> None:
         None,
         params,
     )
-    assert where == "WHERE zip5 IN (?, ?)"
+    assert where == "WHERE upper(zip5) IN (?, ?)"
     assert params == ["10001", "10002"]
+
+
+def test_text_multi_filter_ignores_case() -> None:
+    """A typed `Atlanta` finds the file's `ATLANTA`."""
+    params: list = []
+    where = criteria_to_where(
+        CATALOG,
+        _narrow(TextMultiFilter(kind="text-multi", key="zip5", values=[" Atlanta ", "atlanta"])),
+        None,
+        params,
+    )
+    assert where == "WHERE upper(zip5) IN (?, ?)"
+    assert params == ["ATLANTA", "ATLANTA"]
 
 
 # How a text filter on last_name compiles (punctuation and spaces ignored).
@@ -871,7 +884,7 @@ def test_custom_fold_spans_noncustom_narrows() -> None:
     )
     assert where == (
         f"WHERE (enrollment IN (?)) AND (person_h IN (SELECT person_h FROM {WIDE} "
-        f"WHERE f_fenum IN (?) AND f_fcode IN (?)))"
+        f"WHERE f_fenum IN (?) AND upper(f_fcode) IN (?)))"
     )
     assert params == ["democratic", "a", "40"]
 
@@ -893,7 +906,7 @@ def test_custom_add_verb_probes_individually() -> None:
     )
     assert where == (
         f"WHERE (person_h IN (SELECT person_h FROM {WIDE} WHERE f_fenum IN (?))) "
-        f"OR (person_h IN (SELECT person_h FROM {WIDE} WHERE f_fcode IN (?)))"
+        f"OR (person_h IN (SELECT person_h FROM {WIDE} WHERE upper(f_fcode) IN (?)))"
     )
     assert params == ["a", "40"]
 
@@ -922,7 +935,7 @@ def test_custom_code_matches_whole_values_not_substrings() -> None:
         None,
         params,
     )
-    assert where == f"WHERE person_h IN (SELECT person_h FROM {WIDE} WHERE f_fcode IN (?, ?))"
+    assert where == f"WHERE person_h IN (SELECT person_h FROM {WIDE} WHERE upper(f_fcode) IN (?, ?))"
     assert params == ["3", "40"]
 
 
