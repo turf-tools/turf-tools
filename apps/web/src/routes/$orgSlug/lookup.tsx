@@ -490,8 +490,8 @@ function DetailPanel({ externalId }: { externalId: string | null }) {
                   ) : null}
                   {block.rows.map((row) => (
                     <div key={row.label} className="flex justify-between gap-6 py-1.5 text-sm">
-                      <span className="shrink-0 text-muted-foreground">{row.label}</span>
-                      <span className="text-right">{row.value}</span>
+                      <span className="min-w-0 text-muted-foreground">{row.label}</span>
+                      <span className="min-w-0 text-right wrap-anywhere">{row.value}</span>
                     </div>
                   ))}
                 </div>
