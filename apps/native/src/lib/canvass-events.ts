@@ -24,9 +24,10 @@ type CanvassEvent = {
   clientEventId: string | null;
   turfId: string;
   walkId: string | null;
-  canvasserId: string | null;
-  canvasserName: string | null;
-  canvasserPhone: string | null;
+  // Set on events this device records; pulled events don't carry them.
+  canvasserId?: string | null;
+  canvasserName?: string | null;
+  canvasserPhone?: string | null;
   personId: string | null;
   doorId: string | null;
   buildingId: string | null;

@@ -120,7 +120,8 @@ export const appendNote = mut
   });
 
 // Pull events since a cursor. The client stores the returned cursor and
-// passes it on the next call to get only new events.
+// passes it on the next call to get only new events. Omits canvasser name
+// and phone, since anyone holding the turfId can call this.
 export const pull = pub
   .input(
     z.object({
@@ -131,7 +132,19 @@ export const pull = pub
   )
   .handler(async ({ context, input }) => {
     const rows = await context.db
-      .select()
+      .select({
+        sequence: canvassEvents.sequence,
+        clientEventId: canvassEvents.clientEventId,
+        turfId: canvassEvents.turfId,
+        walkId: canvassEvents.walkId,
+        personId: canvassEvents.personId,
+        doorId: canvassEvents.doorId,
+        buildingId: canvassEvents.buildingId,
+        kind: canvassEvents.kind,
+        payload: canvassEvents.payload,
+        inputType: canvassEvents.inputType,
+        createdAt: canvassEvents.createdAt,
+      })
       .from(canvassEvents)
       .where(and(eq(canvassEvents.turfId, input.turfId), gt(canvassEvents.sequence, input.cursor)))
       .orderBy(asc(canvassEvents.sequence))
