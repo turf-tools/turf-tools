@@ -32,6 +32,7 @@ import { EditorPage } from "~/components/editor-page";
 import { Input } from "~/components/input";
 import { NoActiveDataset } from "~/components/no-active-dataset";
 import { Rail, useShowArchived } from "~/components/rail";
+import { Switch } from "~/components/switch";
 import {
   campaignKeyCountsQuery,
   campaignPointsQuery,
@@ -258,6 +259,37 @@ function CampaignsLayout() {
           return goToCampaign(created.campaignId);
         },
       }),
+  });
+
+  const canWriteCampaigns = hasPermission(role, "campaigns.write");
+  const setSelfCheckout = useMutation({
+    mutationFn: (input: { campaignId: string; enabled: boolean }) =>
+      client.campaigns.setSelfCheckout(input),
+    onMutate: async (input) => {
+      await queryClient.cancelQueries({ queryKey: ["campaigns"] });
+      const previous = queryClient.getQueryData<typeof campaigns>(["campaigns"]);
+      queryClient.setQueryData<typeof campaigns>(
+        ["campaigns"],
+        (old) =>
+          old?.map((c) =>
+            c.campaignId === input.campaignId ? { ...c, selfCheckoutEnabled: input.enabled } : c,
+          ) ?? old,
+      );
+      queryClient.setQueryData<Awaited<ReturnType<typeof client.campaigns.getById>>>(
+        ["campaign", input.campaignId],
+        (old) => (old ? { ...old, selfCheckoutEnabled: input.enabled } : old),
+      );
+      return { previous };
+    },
+    onError: (_err, input, ctx) => {
+      if (ctx?.previous) queryClient.setQueryData(["campaigns"], ctx.previous);
+      void queryClient.invalidateQueries({ queryKey: ["campaign", input.campaignId] });
+      notify.error("Couldn't update self-checkout");
+    },
+    onSettled: (_data, _err, input) => {
+      void queryClient.invalidateQueries({ queryKey: ["campaigns"] });
+      void queryClient.invalidateQueries({ queryKey: ["campaign", input.campaignId] });
+    },
   });
 
   const setCampaignArchived = useMutation({
@@ -603,6 +635,36 @@ function CampaignsLayout() {
                   <Icon name="trash-2" />
                   Delete
                 </Button>
+              ) : null}
+              {activeCampaign && !activeCampaign.isArchived && canWriteCampaigns ? (
+                <label className="ml-auto flex items-center gap-2 text-sm">
+                  <span className="text-muted-foreground">Self-checkout</span>
+                  <Switch
+                    checked={activeCampaign.selfCheckoutEnabled}
+                    disabled={setSelfCheckout.isPending}
+                    onCheckedChange={(enabled) =>
+                      setSelfCheckout.mutate({
+                        campaignId: activeCampaign.campaignId,
+                        enabled,
+                      })
+                    }
+                  />
+                  {activeCampaign.selfCheckoutEnabled ? (
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        const url = `${window.location.origin}/checkout/${orgSlug}/${activeCampaign.campaignId}`;
+                        void navigator.clipboard.writeText(url).then(
+                          () => notify.success("Self-checkout link copied"),
+                          () => notify.error("Couldn't copy link"),
+                        );
+                      }}
+                    >
+                      <Icon name="copy" />
+                      Copy link
+                    </Button>
+                  ) : null}
+                </label>
               ) : null}
             </EditorHeader>
           ) : null}
