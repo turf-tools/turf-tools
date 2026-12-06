@@ -42,8 +42,7 @@ MOVING_TAG="${TAG:-latest}"
 
 # `VITE_*` values are inlined into the client bundle at build time: taken from
 # the environment, else from apps/web/.env. Without the key the map renders
-# blank with no error; without style ids the web app uses MapTiler's public
-# default rather than this account's custom styles.
+# blank with no error.
 web_env() {
   local value="${!1:-}"
   if [[ -z "$value" && -f apps/web/.env ]]; then
@@ -52,8 +51,6 @@ web_env() {
   printf '%s' "$value"
 }
 MAPTILER_KEY="$(web_env VITE_MAPTILER_KEY)"
-MAPTILER_STYLE_ID_LIGHT="$(web_env VITE_MAPTILER_STYLE_ID_LIGHT)"
-MAPTILER_STYLE_ID_DARK="$(web_env VITE_MAPTILER_STYLE_ID_DARK)"
 if [[ -z "$MAPTILER_KEY" && "$ONLY" != "data" ]]; then
   echo "warning: no VITE_MAPTILER_KEY; the map will be blank" >&2
 fi
@@ -142,9 +139,7 @@ build_image() {
 
 [[ "$ONLY" == "web" ]] || build_image data apps/data/Dockerfile
 [[ "$ONLY" == "data" ]] || build_image web apps/web/Dockerfile \
-  --build-arg "VITE_MAPTILER_KEY=${MAPTILER_KEY}" \
-  --build-arg "VITE_MAPTILER_STYLE_ID_LIGHT=${MAPTILER_STYLE_ID_LIGHT}" \
-  --build-arg "VITE_MAPTILER_STYLE_ID_DARK=${MAPTILER_STYLE_ID_DARK}"
+  --build-arg "VITE_MAPTILER_KEY=${MAPTILER_KEY}"
 
 echo
 echo "built ${SHA_TAG}"

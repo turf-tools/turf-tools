@@ -1,17 +1,44 @@
-// MapTiler URLs and key handling. The key lives in VITE_MAPTILER_KEY
-// (gitignored .env), and is inlined into the JS bundle at build time. Sign up
-// at maptiler.com and add your key to apps/web/.env. Use the same key as
-// EXPO_PUBLIC_MAPTILER_KEY in apps/native/.env so both apps share the styles.
-// The style ids pick the basemap (custom styles from a MapTiler account, or
-// any public style); MapTiler's public streets-v4 serves when none is set.
-const MAPTILER_KEY = import.meta.env.VITE_MAPTILER_KEY ?? "";
-const PUBLIC_STYLE_ID = "streets-v4";
-const MAPTILER_STYLE_ID_LIGHT = import.meta.env.VITE_MAPTILER_STYLE_ID_LIGHT || PUBLIC_STYLE_ID;
-const MAPTILER_STYLE_ID_DARK = import.meta.env.VITE_MAPTILER_STYLE_ID_DARK || PUBLIC_STYLE_ID;
+import type { StyleSpecification } from "maplibre-gl";
 
-export function getMaptilerStyleUrl(isDark: boolean): string {
-  const styleId = isDark ? MAPTILER_STYLE_ID_DARK : MAPTILER_STYLE_ID_LIGHT;
-  return `https://api.maptiler.com/maps/${styleId}/style.json?key=${MAPTILER_KEY}`;
+import darkStyle from "./map-styles/dark.json";
+import lightStyle from "./map-styles/light.json";
+
+// MapTiler key handling. The key lives in VITE_MAPTILER_KEY (gitignored .env),
+// and is inlined into the JS bundle at build time. Sign up at maptiler.com and
+// add your key to apps/web/.env.
+//
+// The basemap styles are committed in map-styles/ with the key stripped, so
+// every build looks the same whatever key it uses: they reference only
+// MapTiler's shared tiles, fonts, and sprites, which any key can load. Each
+// file's `id` is its style in the project's MapTiler account. After editing
+// one there, re-export it (same for dark.json):
+//
+//   ID=$(jq -r .id light.json)
+//   curl -s "https://api.maptiler.com/maps/$ID/style.json?key=$KEY" \
+//     | sed -E 's/\?key=[^"&]+//g' | jq . > light.json
+const MAPTILER_KEY = import.meta.env.VITE_MAPTILER_KEY ?? "";
+
+function withKey(style: StyleSpecification): StyleSpecification {
+  const keyed = (url: string) =>
+    url.startsWith("https://api.maptiler.com/") ? `${url}?key=${MAPTILER_KEY}` : url;
+  return {
+    ...style,
+    glyphs: style.glyphs && keyed(style.glyphs),
+    sources: Object.fromEntries(
+      Object.entries(style.sources).map(([id, source]) => [
+        id,
+        "url" in source && source.url ? { ...source, url: keyed(source.url) } : source,
+      ]),
+    ),
+  };
+}
+
+// Built once: react-map-gl calls setStyle whenever the style object changes identity.
+const LIGHT_STYLE = withKey(lightStyle as unknown as StyleSpecification);
+const DARK_STYLE = withKey(darkStyle as unknown as StyleSpecification);
+
+export function getMaptilerStyle(isDark: boolean): StyleSpecification {
+  return isDark ? DARK_STYLE : LIGHT_STYLE;
 }
 
 // OpenMapTiles vector tile source. Used for label overlays (roads, places,

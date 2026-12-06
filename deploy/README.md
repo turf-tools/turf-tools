@@ -27,7 +27,7 @@ Postgres and the data server listen only on the machine's loopback interface. Yo
 
 For compute and memory resources, peak memory needs are mainly driven by voter imports running in the data service (several GBs for large cities and states). You can use `DUCKDB_MEMORY_LIMIT` to cap each of the data service's query engines, but the service as a whole uses a few GB more than that during an import. Several cores are useful for voter filtering performance, especially with multiple users. Local disk holds the street data downloaded per state (a few GB each) plus the database and backups. The best performance we've seen is on a bare metal box with multiple cores and lots of RAM, but we've also run it fine on standard Digital Ocean droplets.
 
-The published web image has the project's [MapTiler](https://www.maptiler.com/) key built in, which all the maps use. To use your own key, build the web image yourself and push it to a registry your machine can pull from, then point `WEB_IMAGE` at it:
+The published web image has the project's [MapTiler](https://www.maptiler.com/) key built in, which all the maps use. The map styles come from the repo, so an image built with your own key looks the same. To use your own key, build the web image yourself and push it to a registry your machine can pull from, then point `WEB_IMAGE` at it:
 
 ```bash
 VITE_MAPTILER_KEY=<your key> REGISTRY=ghcr.io/<you> pnpm images:push --only web

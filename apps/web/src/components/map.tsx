@@ -14,7 +14,7 @@ import {
 import { mapLoadingCountAtom } from "~/lib/atoms/map-loading";
 import { darkAtom } from "~/lib/atoms/theme";
 import {
-  getMaptilerStyleUrl,
+  getMaptilerStyle,
   isMaptilerKeyConfigured,
   MAPTILER_OPENMAPTILES_TILEJSON_URL,
 } from "~/lib/maptiler";
@@ -783,7 +783,7 @@ export function Map({
       <MapLibreMap
         ref={mapRef}
         initialViewState={{ ...DEFAULT_VIEW, ...initialViewState }}
-        mapStyle={getMaptilerStyleUrl(isDark)}
+        mapStyle={getMaptilerStyle(isDark)}
         attributionControl={false}
         style={{ width: "100%", height: "100%" }}
         // Every map stays north-up and flat: no rotation, no pitch.
