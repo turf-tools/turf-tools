@@ -23,6 +23,7 @@ from src.dags import aggregate, assembly, boundaries, geocode, matching, osm, qu
 from src.derived import compute_derived_metadata
 from src.duckdb import OPERATIONAL_PG_ALIAS, attach_operational_postgres, get_connection
 from src.import_progress import ImportProgress, JobLog, ProgressNodeHook
+from src.import_uploads import cleanup_staged_import_sources
 from src.importers.base import ImportFilter  # noqa: TC001 — pydantic resolves the payload annotation at runtime
 from src.importers.carry import carried_tables
 from src.importers.registry import get_importer
@@ -192,6 +193,9 @@ def _run(payload: ImportDatasetVersionPayload, job_id: str) -> dict[str, Any]:
             else None
         )
         persons_validated = importer.load(payload.sources, schema, conn, progress, payload.filter, base_schema)
+        # Sources are in DuckLake now — free staged upload bytes before the
+        # long geocode. `finally` repeats this for load failures / early exits.
+        cleanup_staged_import_sources(payload.sources, settings.import_uploads_dir)
         decoded = conn.execute(f"SELECT count(*) FROM {persons_validated.fqn}").fetchone()
         log.write(f"Decoded {decoded[0]:,} people from source" if decoded else "Source decoded")
         if decoded is not None and decoded[0] == 0 and payload.filter is not None:
@@ -260,6 +264,7 @@ def _run(payload: ImportDatasetVersionPayload, job_id: str) -> dict[str, Any]:
             _prune_intermediates(conn, schema, retained_tables(manifest, carried_tables(importer)), log)
         return {"row_count": derived["rowCount"], "schema": schema}
     finally:
+        cleanup_staged_import_sources(payload.sources, settings.import_uploads_dir)
         conn.close()
 
 
