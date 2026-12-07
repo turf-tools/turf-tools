@@ -2,13 +2,13 @@
 
 > Open source canvassing platform and mobile app.
 
-The software in this repository includes three key components: (1) performant voter file data processing (including a fully open-source geocoding pipeline) (2) a canvassing application that runs natively on iOS and Android (3) a web platform for creating segments, scripts, and campaigns, and for cutting turf. Together, they make it easy to run a large-scale canvassing operation.
+The software in this repository includes three key components: (1) performant voter file data processing (including a fully open source geocoding pipeline) (2) a canvassing application that runs natively on iOS and Android (3) a web platform for creating segments, scripts, and campaigns, and for cutting turf. Together, they make it easy to run a large-scale canvassing operation.
 
 The project is in active development, but it's already being used in production in multiple states.
 
 ## Contributing
 
-We're excited to build a community of folks using the platform, providing feedback, and contributing. If you're using or deploying Turf Tools and run into trouble, please open an [issue](/issues). If you're interested in contributing, it's still best to start with an issue rather than a pull request, so we can first discuss the design of any potential changes and how they might fit in with ongoing work. Anything that touches the core data model and/or UX will involve a lot more discussion.
+We're excited to build a community of folks using the platform, providing feedback, and contributing. If you're using or deploying Turf Tools and run into trouble, please open an [issue](https://github.com/turf-tools/turf-tools/issues). If you're interested in contributing, it's still best to start with an issue rather than a pull request, so we can first discuss the design of any potential changes and how they might fit in with ongoing work. Anything that touches the core data model and/or UX will involve a lot more discussion.
 
 ## Deployment
 
