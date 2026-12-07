@@ -21,6 +21,7 @@ from src.importers.base import (
     SourceUnreadableError,
     check_import_inputs,
     redact_source,
+    unreadable_source_message,
 )
 from src.importers.carry import carry_forward
 from src.importers.ga_voter_file.decode import GA_LAYOUT, create_empty_history, read_history, source_format
@@ -134,6 +135,4 @@ def _read_voter_list(source: str, table_fqn: str, conn: duckdb.DuckDBPyConnectio
     try:
         load_tabular_to_table(source, fmt, table_fqn, conn, GA_LAYOUT)
     except (duckdb.Error, OSError) as exc:
-        raise SourceUnreadableError(
-            f"Could not read the import source {redact_source(source)!r}. Check that it exists and is reachable."
-        ) from exc
+        raise SourceUnreadableError(unreadable_source_message(source, exc)) from exc

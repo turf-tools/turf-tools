@@ -23,6 +23,7 @@ from src.importers.base import (
     SourceUnreadableError,
     check_import_inputs,
     redact_source,
+    unreadable_source_message,
 )
 from src.importers.history import VOTING_HISTORY_TYPE
 from src.importers.ny_voter_file.decode import NOT_PURGED, NY_LAYOUT, decode_raw_to_table, source_format
@@ -126,9 +127,7 @@ class NyVoterFileImporter:
             else:
                 load_tabular_to_table(source, fmt, raw_fqn, conn, NY_LAYOUT, NOT_PURGED)
         except (duckdb.Error, OSError) as exc:
-            raise SourceUnreadableError(
-                f"Could not read the import source {redact_source(source)!r}. Check that it exists and is reachable."
-            ) from exc
+            raise SourceUnreadableError(unreadable_source_message(source, exc)) from exc
         progress.advance()
 
         # 2. Transform to the canonical Person schema (raw New York codes → canonical

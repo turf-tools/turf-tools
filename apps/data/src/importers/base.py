@@ -234,6 +234,56 @@ def redact_source(source: str) -> str:
     return urlunsplit((parts.scheme, host, parts.path, "", ""))
 
 
+# Substrings of a driver error that mean "the storage refused us", not "the
+# file isn't there". S3-compatible stores (Spaces, S3, R2) answer bad
+# credentials with `HTTP 401/403` and DuckDB appends its own
+# "Authentication Failure" hint; smart_open surfaces boto3's
+# "InvalidAccessKeyId"/"SignatureDoesNotMatch" and FTP its "530 Login
+# incorrect". Order matters only for the test's readability — matching is a
+# plain substring scan.
+_AUTH_FAILURE_MARKERS = (
+    "http 401",
+    "http 403",
+    "authentication failure",
+    "invalidaccesskeyid",
+    "signagedoesnotmatch",
+    "signaturedoesnotmatch",
+    "login incorrect",
+    "permission denied",
+    "accessdenied",
+)
+
+
+def is_authentication_failure(exc: Exception) -> bool:
+    """Whether a driver error means the storage rejected our credentials.
+
+    A `403` from object storage looks nothing like a missing file, but the
+    importers' shared wrap-up used to funnel every `duckdb.Error`/`OSError`
+    into "Check that it exists and is reachable" — sending the admin hunting
+    for a file that was fine while the real problem was the storage
+    credentials (#126).
+    """
+    text = str(exc).lower()
+    return any(marker in text for marker in _AUTH_FAILURE_MARKERS)
+
+
+def unreadable_source_message(source: str, exc: Exception) -> str:
+    """The admin-facing message for a source the driver refused to read.
+
+    Authentication and permission failures get their own wording — what to
+    check is the storage credentials, not the file. Everything else keeps the
+    existing "exists and is reachable" guidance. The message must be built
+    with `redact_source`; the driver's own text stays on the chain only.
+    """
+    if is_authentication_failure(exc):
+        return (
+            f"Could not read the import source {redact_source(source)!r}: "
+            "the storage refused access (401/403 or bad credentials). "
+            "Check the storage credentials and the account's permission on the file."
+        )
+    return f"Could not read the import source {redact_source(source)!r}. Check that it exists and is reachable."
+
+
 class SourceUnreadableError(RuntimeError):
     """The import source couldn't be read.
 
@@ -242,7 +292,8 @@ class SourceUnreadableError(RuntimeError):
     UI, so it says what to check. DuckDB's own text for a missing remote file
     ("HTTP 0 Internal Server Error") is both noise and misleading — raise `from`
     the original so the chain still reaches the job log. Build the message with
-    `redact_source`; never interpolate a raw source.
+    `unreadable_source_message` (which redacts the source); never interpolate a
+    raw source.
     """
 
 

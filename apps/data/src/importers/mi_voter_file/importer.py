@@ -19,7 +19,7 @@ from src.importers.base import (
     SourceSpec,
     SourceUnreadableError,
     check_import_inputs,
-    redact_source,
+    unreadable_source_message,
 )
 from src.importers.history import group_votes
 from src.importers.mi_voter_file.decode import create_empty_history, read_history, read_voter_list
@@ -118,6 +118,4 @@ def _read(
     try:
         reader(source, table_fqn, conn)
     except (duckdb.Error, OSError) as exc:
-        raise SourceUnreadableError(
-            f"Could not read the import source {redact_source(source)!r}. Check that it exists and is reachable."
-        ) from exc
+        raise SourceUnreadableError(unreadable_source_message(source, exc)) from exc
