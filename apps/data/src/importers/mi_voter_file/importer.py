@@ -12,14 +12,11 @@ from __future__ import annotations
 import os
 from typing import TYPE_CHECKING
 
-import duckdb
 from src.importers.base import (
     FilterSpec,
     ImportFilter,
     SourceSpec,
-    SourceUnreadableError,
     check_import_inputs,
-    redact_source,
 )
 from src.importers.history import group_votes
 from src.importers.mi_voter_file.decode import create_empty_history, read_history, read_voter_list
@@ -29,8 +26,9 @@ from src.importers.validate import validated_persons
 from src.tables import ensure_schema, table_fqn
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping
+    from collections.abc import Mapping
 
+    import duckdb
     from src.importers.base import Manifest, Progress
     from src.models import TableRef
 
@@ -83,12 +81,12 @@ class MiVoterFileImporter:
         registration_fqn = table_fqn(schema, "persons_raw")
         history_fqn = table_fqn(schema, "voting_history_raw")
 
-        _read(read_voter_list, sources["file"], registration_fqn, conn)
+        read_voter_list(os.path.expanduser(sources["file"].strip()), registration_fqn, conn)
         progress.advance()
 
         history = sources.get("history", "").strip()
         if history:
-            _read(read_history, history, history_fqn, conn)
+            read_history(os.path.expanduser(history), history_fqn, conn)
         else:
             create_empty_history(history_fqn, conn)
         progress.advance()
@@ -104,20 +102,3 @@ class MiVoterFileImporter:
         persons_validated = validated_persons(schema, conn)
         progress.advance()
         return persons_validated
-
-
-def _read(
-    reader: Callable[[str, str, duckdb.DuckDBPyConnection], None],
-    source: str,
-    table_fqn: str,
-    conn: duckdb.DuckDBPyConnection,
-) -> None:
-    """Run a decode `reader` on `source`; a source that can't be read fails
-    with a message the admin can act on."""
-    source = os.path.expanduser(source.strip())
-    try:
-        reader(source, table_fqn, conn)
-    except (duckdb.Error, OSError) as exc:
-        raise SourceUnreadableError(
-            f"Could not read the import source {redact_source(source)!r}. Check that it exists and is reachable."
-        ) from exc

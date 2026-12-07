@@ -179,7 +179,7 @@ def test_swapped_zips_are_rejected_by_their_contents(conn) -> None:
 def test_a_non_zip_is_rejected(conn, tmp_path) -> None:
     not_zip = tmp_path / "voters.zip"
     not_zip.write_text("not a zip", encoding="utf-8")
-    with pytest.raises(SourceUnreadableError, match="as a zip"):
+    with pytest.raises(SourceUnreadableError, match="isn.t a readable zip file"):
         _load(conn, {"detail": str(not_zip)})
 
 

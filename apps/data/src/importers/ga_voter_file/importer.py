@@ -13,7 +13,6 @@ from __future__ import annotations
 import os
 from typing import TYPE_CHECKING
 
-import duckdb
 from src.importers.base import (
     FilterSpec,
     ImportFilter,
@@ -41,6 +40,7 @@ from src.tables import ensure_schema, table_fqn
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
+    import duckdb
     from src.importers.base import Manifest, Progress
     from src.models import TableRef
 
@@ -131,9 +131,4 @@ def _read_voter_list(source: str, table_fqn: str, conn: duckdb.DuckDBPyConnectio
     if fmt is None:
         raise SourceUnreadableError(f"{redact_source(source)!r} must be a .csv or .parquet Georgia voter list.")
     check_source_exists(source)
-    try:
-        load_tabular_to_table(source, fmt, table_fqn, conn, GA_LAYOUT)
-    except (duckdb.Error, OSError) as exc:
-        raise SourceUnreadableError(
-            f"Could not read the import source {redact_source(source)!r}. Check that it exists and is reachable."
-        ) from exc
+    load_tabular_to_table(source, fmt, table_fqn, conn, GA_LAYOUT)

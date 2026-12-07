@@ -15,7 +15,6 @@ import json
 import os
 from typing import TYPE_CHECKING
 
-import duckdb
 from src.importers.base import (
     FilterSpec,
     ImportFilter,
@@ -37,6 +36,7 @@ from src.tables import ensure_schema, table_fqn
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
+    import duckdb
     from src.importers.base import Manifest, Progress
     from src.models import TableRef
 
@@ -104,11 +104,10 @@ class NyVoterFileImporter:
         fmt = source_format(source)
         if fmt is None:
             raise SourceUnreadableError(
-                f"Unsupported file type for {redact_source(source)!r}: expected .txt, .csv, or .parquet."
+                f"{redact_source(source)!r} must be a .txt, .csv, or .parquet New York voter file."
             )
-        # Expand `~` and verify a local source exists up front, so a missing
-        # path fails with a clear message before any schema work. (`://` =
-        # object-storage key.)
+        # Expand `~` and check the source up front, so a missing path or a bad
+        # link fails with a clear message before any schema work.
         source = os.path.expanduser(source)
         check_source_exists(source)
         ensure_schema(conn, schema)
@@ -118,17 +117,10 @@ class NyVoterFileImporter:
 
         # 1. Source → persons_raw. The headerless layout gets the raw decode; a
         #    CSV-with-header or parquet is mapped by column name.
-        #    A remote source can't be checked up front the way a local path can,
-        #    so this is where a bad URL surfaces.
-        try:
-            if fmt == "txt" or (fmt == "csv" and not csv_has_header(source, NY_LAYOUT)):
-                decode_raw_to_table(source, raw_fqn, conn)
-            else:
-                load_tabular_to_table(source, fmt, raw_fqn, conn, NY_LAYOUT, NOT_PURGED)
-        except (duckdb.Error, OSError) as exc:
-            raise SourceUnreadableError(
-                f"Could not read the import source {redact_source(source)!r}. Check that it exists and is reachable."
-            ) from exc
+        if fmt == "txt" or (fmt == "csv" and not csv_has_header(source, NY_LAYOUT)):
+            decode_raw_to_table(source, raw_fqn, conn)
+        else:
+            load_tabular_to_table(source, fmt, raw_fqn, conn, NY_LAYOUT, NOT_PURGED)
         progress.advance()
 
         # 2. Transform to the canonical Person schema (raw New York codes → canonical

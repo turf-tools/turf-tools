@@ -17,9 +17,13 @@ import shutil
 import tempfile
 import threading
 import zipfile
+from contextlib import contextmanager
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING, BinaryIO
 from urllib.parse import urlsplit
+
+import requests
+import urllib3.exceptions
 
 from src.importers.base import SourceUnreadableError, redact_source
 
@@ -64,22 +68,54 @@ def source_extension(source: str) -> str:
     return PurePosixPath(urlsplit(source).path).suffix.lower()
 
 
+@contextmanager
+def reading_source(source: str) -> Iterator[None]:
+    """Turn a failure to download `source` into a `SourceUnreadableError` with a
+    fixed message for its cause. Wraps only reads of the source itself, so
+    anything else raised inside (a DuckDB error, a decode error) is no download
+    failure and passes through unchanged."""
+    name = redact_source(source)
+    try:
+        yield
+    except requests.HTTPError as exc:
+        code = exc.response.status_code if exc.response is not None else None
+        if code in (401, 403):
+            message = (
+                f"Access to the file {name!r} was refused (HTTP {code}). "
+                "Check that the file exists and that the link is complete and hasn't expired."
+            )
+        elif code == 404:
+            message = f"No file was found at {name!r} (HTTP 404)."
+        else:
+            message = f"Importing the file {name!r} failed with HTTP {code}."
+        raise SourceUnreadableError(message) from exc
+    except (requests.ConnectionError, requests.Timeout) as exc:
+        raise SourceUnreadableError(f"Couldn't connect to import the file {name!r}.") from exc
+    except (urllib3.exceptions.ProtocolError, urllib3.exceptions.ReadTimeoutError) as exc:
+        raise SourceUnreadableError(f"The connection dropped while importing the file {name!r}.") from exc
+
+
 def check_source_exists(source: str) -> None:
-    """Fail with a readable message when a local path doesn't exist. A link
-    can't be checked up front; it fails where it's read."""
-    if "://" not in source and not os.path.exists(source):
-        raise SourceUnreadableError(f"Import source not found: {redact_source(source)!r}")
+    """Fail with a readable message unless `source` can be read: a local path
+    that exists, or a link that serves its first byte. Run before anything
+    else reads the source, so a failure here can only be the source's."""
+    if "://" not in source:
+        if not os.path.exists(source):
+            raise SourceUnreadableError(f"File not found: {redact_source(source)!r}")
+        return
+    with reading_source(source), open_source(source) as src:
+        src.read(1)
 
 
 def source_chunks(source: str) -> Iterator[bytes]:
     """The source's bytes in `CHUNK_BYTES` pieces."""
-    with open_source(source) as src:
+    with reading_source(source), open_source(source) as src:
         yield from read_chunks(src)
 
 
 def first_line(source: str, member: str | None = None) -> bytes:
     """The first line of `source`, or of the zip member named `member` in it."""
-    with open_source(source) as src:
+    with reading_source(source), open_source(source) as src:
         if member is None:
             return src.readline()
         with zipfile.ZipFile(src) as zf, zf.open(member) as m:
@@ -113,12 +149,10 @@ def check_zip(source: str, pattern: re.Pattern[str], expected: str) -> list[str]
     them, e.g. "voting history (CNT_H_YYYYMMDD.txt)")."""
     check_source_exists(source)
     try:
-        with open_source(source) as raw, zipfile.ZipFile(raw) as zf:
+        with reading_source(source), open_source(source) as raw, zipfile.ZipFile(raw) as zf:
             names = [i.filename for i in zip_members(zf, pattern)]
-    except (OSError, zipfile.BadZipFile) as exc:
-        raise SourceUnreadableError(
-            f"Could not read {redact_source(source)!r} as a zip. Check that it exists and is reachable."
-        ) from exc
+    except zipfile.BadZipFile as exc:
+        raise SourceUnreadableError(f"{redact_source(source)!r} isn't a readable zip file.") from exc
     if not names:
         raise SourceUnreadableError(f"{redact_source(source)!r} has no {expected} files in it.")
     return names
@@ -137,14 +171,14 @@ def _member_chunks(zf: zipfile.ZipFile, info: zipfile.ZipInfo) -> Iterator[bytes
 
 def zip_chunks(source: str, pattern: re.Pattern[str]) -> Iterator[bytes]:
     """Every member matching `pattern`, back to back, each ending in a newline."""
-    with open_source(source) as raw, zipfile.ZipFile(raw) as zf:
+    with reading_source(source), open_source(source) as raw, zipfile.ZipFile(raw) as zf:
         for info in zip_members(zf, pattern):
             yield from _member_chunks(zf, info)
 
 
 def zip_member_chunks(source: str, member: str) -> Iterator[bytes]:
     """The bytes of the member named `member`, ending in a newline."""
-    with open_source(source) as raw, zipfile.ZipFile(raw) as zf:
+    with reading_source(source), open_source(source) as raw, zipfile.ZipFile(raw) as zf:
         yield from _member_chunks(zf, zf.getinfo(member))
 
 
@@ -206,7 +240,16 @@ def stream_text_to_table(
                 raise err["exc"]
 
         statement = f"INSERT INTO {table_fqn}" if append else f"CREATE OR REPLACE TABLE {table_fqn} AS"
-        conn.execute(f"{statement} {select_sql(stream_path)}")
+        try:
+            conn.execute(f"{statement} {select_sql(stream_path)}")
+        except Exception:
+            # A source that fails mid-read cuts the stream short, which DuckDB
+            # may report as a parse error; the feeder's failure is the cause.
+            if feeder is not None:
+                feeder.join(timeout=5)
+            if "exc" in err:
+                raise err["exc"] from None
+            raise
 
         if feeder is not None:
             feeder.join()

@@ -43,6 +43,7 @@ import { formatDateTime, formatDuration } from "~/lib/format";
 import {
   builtOnLabel,
   cleanSources,
+  displaySource,
   findImporter,
   importerLabel,
   importFilterLabel,
@@ -628,7 +629,8 @@ function DetailsDialog({
       : null;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      {/* Capped to the window; a long error scrolls inside its own box. */}
+      <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col">
         <DialogTitle>Details</DialogTitle>
         <DialogCloseX />
         <DialogDescription render={<div />} className="flex flex-col gap-2">
@@ -649,7 +651,8 @@ function DetailsDialog({
               {sources.map(([key, value], i) => (
                 <span key={key}>
                   {i === 0 ? null : i === sources.length - 1 ? " and " : ", "}
-                  {value} (“{importer?.sources.find((s) => s.key === key)?.label ?? key}”)
+                  {displaySource(value)} (“
+                  {importer?.sources.find((s) => s.key === key)?.label ?? key}”)
                 </span>
               ))}
               .
@@ -658,7 +661,7 @@ function DetailsDialog({
           {builtOn ? <p>{builtOn}</p> : null}
         </DialogDescription>
         {version?.status === "failed" ? (
-          <Callout tone="error" className="whitespace-pre-line">
+          <Callout tone="error" className="min-h-0 overflow-y-auto whitespace-pre-line">
             {version.error ?? "Failed, but no error message was recorded."}
           </Callout>
         ) : version?.status === "importing" ? (

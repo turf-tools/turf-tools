@@ -216,7 +216,7 @@ def test_source_format_reads_the_extension_off_the_url_path() -> None:
 
 
 def test_unsupported_extension_is_rejected_before_the_source_is_read() -> None:
-    with pytest.raises(SourceUnreadableError, match=r"expected \.txt, \.csv, or \.parquet"):
+    with pytest.raises(SourceUnreadableError, match=r"must be a \.txt, \.csv, or \.parquet New York voter file"):
         _load(None, "/nope/voters.xlsx")
 
 

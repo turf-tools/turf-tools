@@ -19,6 +19,14 @@ from src.redact import redact_secrets
         ("host=db user=app password=s3cret dbname=x", "host=db user=app password=*** dbname=x"),
         ("password = 's3 cret' sslmode=require", "password = *** sslmode=require"),
         ("two: postgres://a:x@h1/d and postgres://b:y@h2/d", "two: postgres://a:***@h1/d and postgres://b:***@h2/d"),
+        (
+            "403 Client Error: Forbidden for url: https://h.example/b/v.zip?X-Amz-Credential=AK%2F1&X-Amz-Signature=beef",
+            "403 Client Error: Forbidden for url: https://h.example/b/v.zip",
+        ),
+        (
+            "HTTP GET error on 'https://h.example/v.csv?sig=beef' (HTTP 403)",
+            "HTTP GET error on 'https://h.example/v.csv' (HTTP 403)",
+        ),
     ],
 )
 def test_credentials_are_masked(text: str, expected: str) -> None:
@@ -30,6 +38,7 @@ def test_credentials_are_masked(text: str, expected: str) -> None:
     [
         "Could not read the import source 'https://example.com/voters.parquet'.",
         "postgres://app@db-rw:5432/turf_tools",  # no password
+        "https://example.com/voters.parquet",  # no query string
         "ratio 12:30 at noon",
         "already masked postgres://app:***@db/x",
     ],
