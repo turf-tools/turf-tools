@@ -43,7 +43,7 @@ class StorageConfig(BaseSettings):
     secret_access_key: str = ""
     bucket: str = ""
     region: str = "auto"
-    # DuckDB addressing style. Latitude accepts path; DO Spaces needs vhost.
+    # DuckDB addressing style: `path`, or `vhost` for providers that require it.
     url_style: str = "path"
 
 
