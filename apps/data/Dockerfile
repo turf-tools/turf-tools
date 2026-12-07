@@ -23,9 +23,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certifi
        esac \
     && curl -fsSL "https://github.com/quickwit-oss/quickwit/releases/download/v${QUICKWIT_VERSION}/quickwit-v${QUICKWIT_VERSION}-${QW_ARCH}-unknown-linux-gnu.tar.gz" \
        | tar -xz -C /tmp \
-    && mv "/tmp/quickwit-v${QUICKWIT_VERSION}/quickwit" /usr/local/bin/quickwit \
-    && rm -rf "/tmp/quickwit-v${QUICKWIT_VERSION}" \
-    && quickwit --version
+    && mkdir -p /usr/local/libexec \
+    && mv "/tmp/quickwit-v${QUICKWIT_VERSION}/quickwit" /usr/local/libexec/quickwit \
+    && rm -rf "/tmp/quickwit-v${QUICKWIT_VERSION}"
+# `quickwit` on PATH is a wrapper that turns a bare-hostname storage endpoint
+# into the URL Quickwit requires; see the script.
+COPY --chmod=0755 apps/data/quickwit/quickwit.sh /usr/local/bin/quickwit
+RUN quickwit --version
 
 # Dependencies first so code edits don't invalidate the install layer.
 COPY apps/data/pyproject.toml apps/data/uv.lock ./
