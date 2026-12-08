@@ -127,15 +127,21 @@ IL_COUNTIES: dict[str, tuple[str, str]] = {
     "102": ("Woodford", "17203"),
 }
 
-# A city election commission's jurisdiction code → its county's code. Every
-# other jurisdiction is a county.
-IL_CITY_COMMISSIONS: dict[str, str] = {
-    "104": "064",  # Bloomington, McLean
-    "105": "016",  # Chicago, Cook
-    "106": "092",  # Danville, Vermilion
-    "107": "088",  # East St. Louis, St. Clair
-    "108": "048",  # Galesburg, Knox
-    "110": "101",  # Rockford, Winnebago
+# A city election commission's jurisdiction code → (city, its county's code).
+# Every other jurisdiction is a county, less any city commission in it.
+IL_CITY_COMMISSIONS: dict[str, tuple[str, str]] = {
+    "104": ("Bloomington", "064"),
+    "105": ("Chicago", "016"),
+    "106": ("Danville", "092"),
+    "107": ("East St. Louis", "088"),
+    "108": ("Galesburg", "048"),
+    "110": ("Rockford", "101"),
+}
+
+# Jurisdiction code → its name: the city for a commission, else the county.
+IL_JURISDICTIONS: dict[str, str] = {
+    **{code: f"{name} County" for code, (name, _) in IL_COUNTIES.items()},
+    **{code: city for code, (city, _) in IL_CITY_COMMISSIONS.items()},
 }
 
 IL_REGISTRATION_STATUSES: dict[str, str] = {"A": "active", "I": "inactive"}
@@ -174,7 +180,8 @@ IL_ELECTION_EXCEPTIONS: dict[tuple[str, str], str] = {
 # The jurisdiction code, zero-padded as the Board writes it.
 _JID = "lpad(raw.jid, 3, '0')"
 # The voter's county code: their jurisdiction's, or its city commission's county.
-_COUNTY = f"coalesce({case_from_map(_JID, IL_CITY_COMMISSIONS)}, {_JID})"
+_COMMISSION_COUNTIES = {code: county for code, (_, county) in IL_CITY_COMMISSIONS.items()}
+_COUNTY = f"coalesce({case_from_map(_JID, _COMMISSION_COUNTIES)}, {_JID})"
 
 # Filter columns whose raw text isn't compared as-is: a ZIP may be ZIP+4, so
 # it's matched on its first five digits; the file has no county of its own.
@@ -279,6 +286,7 @@ SELECT
     CASE WHEN length({phone_digits}) = 10 THEN {phone_digits} END AS phone,
     CASE WHEN contains(raw.emailaddress, '@') THEN lower(raw.emailaddress) END AS email,
     {_COUNTY} AS county_code,
+    {_JID} AS jurisdiction,
     {case_from_map(_COUNTY, county_fips)} AS county_fips,
     -- Wards and precincts are numbered within a jurisdiction, and county board
     -- districts within a county, so each carries its place.

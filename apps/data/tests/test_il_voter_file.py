@@ -118,10 +118,13 @@ def test_a_city_commission_voter_is_in_its_county(conn) -> None:
     _load(conn)
     people = _people(conn)
     # Chicago's commission (105) and suburban Cook's clerk (016) are both Cook.
-    assert [(people[voter_id(i)]["county_code"], people[voter_id(i)]["county_fips"]) for i in (1, 3, 9)] == [
-        ("016", "17031"),
-        ("016", "17031"),
-        ("022", "17043"),
+    assert [
+        (people[voter_id(i)]["jurisdiction"], people[voter_id(i)]["county_code"], people[voter_id(i)]["county_fips"])
+        for i in (1, 3, 9)
+    ] == [
+        ("105", "016", "17031"),
+        ("016", "016", "17031"),
+        ("022", "022", "17043"),
     ]
 
 
