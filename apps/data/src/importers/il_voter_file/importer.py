@@ -44,9 +44,10 @@ class IlVoterFileImporter:
     # Wards and county board districts are numbered within a place, so a
     # number alone would select one in every city or county.
     FILTERS = (
-        # Computed from the jurisdiction (`FILTER_EXPRESSIONS`): Chicago is in Cook.
+        # Both computed from the jurisdiction (`FILTER_EXPRESSIONS`): Chicago's
+        # board is `105`, in Cook, `016`.
         FilterSpec(column="county_code", label="County"),
-        FilterSpec(column="jid", label="Jurisdiction"),
+        FilterSpec(column="city_election_board", label="City election board"),
         FilterSpec(column="votezip", label="ZIP code"),
     )
     FILTER_EXPRESSIONS = FILTER_EXPRESSIONS

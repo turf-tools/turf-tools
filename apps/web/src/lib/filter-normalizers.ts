@@ -37,23 +37,23 @@ const miPrecinct = (v: string) => {
 // five digits, house districts to three, the rest to two.
 const miPadded = (width: number) => (v: string) => (/^\d+$/.test(v) ? v.padStart(width, "0") : v);
 
-// Illinois precincts and wards are stored after their jurisdiction's code,
-// zero-padded (`105-32-003`, `105-32`). Accept unpadded numbers and spaces.
+// Illinois precincts and wards are stored after their jurisdiction's
+// zero-padded code, with their own numbers as the file writes them
+// (`105-32-3`, `105-32`). Accept an unpadded code, padded numbers, and spaces.
 const ilPrecinct = (v: string) => {
-  const m = /^(\d{1,3})[\s-]+(\d{1,2})[\s-]+(\d{1,3})$/.exec(v);
-  return m ? `${m[1]!.padStart(3, "0")}-${m[2]!.padStart(2, "0")}-${m[3]!.padStart(3, "0")}` : v;
+  const m = /^(\d{1,3})[\s-]+(\d+)[\s-]+(\d+)$/.exec(v);
+  return m ? `${m[1]!.padStart(3, "0")}-${Number(m[2])}-${Number(m[3])}` : v;
 };
 const ilWard = (v: string) => {
-  const m = /^(\d{1,3})[\s-]+(\d{1,2})$/.exec(v);
-  return m ? `${m[1]!.padStart(3, "0")}-${m[2]!.padStart(2, "0")}` : v;
+  const m = /^(\d{1,3})[\s-]+(\d+)$/.exec(v);
+  return m ? `${m[1]!.padStart(3, "0")}-${Number(m[2])}` : v;
 };
 
-// Illinois county board districts are stored after their county, spelled in
-// capitals without spaces or periods (`COOK-2`, `STCLAIR-3`). Accept any case,
-// a county written as usual, and a space or hyphen before the number.
+// Illinois county board districts are stored after their county's code,
+// zero-padded (`016-2`). Accept an unpadded code and a space.
 const ilCountyLocal = (v: string) => {
-  const m = /^([a-z][a-z. ]*?)[\s-]*(\d+)$/i.exec(v);
-  return m ? `${m[1]!.replace(/[^a-z]/gi, "").toUpperCase()}-${m[2]}` : v;
+  const m = /^(\d{1,3})[\s-]+(\d+)$/.exec(v);
+  return m ? `${m[1]!.padStart(3, "0")}-${m[2]}` : v;
 };
 
 // Per-(dataset type, field) normalizer for text-multi values. Run on each

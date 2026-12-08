@@ -101,11 +101,11 @@ def test_districts_carry_their_place(conn) -> None:
     _load(conn)
     people = [_people(conn)[voter_id(i)] for i in (1, 2, 3, 9)]
     assert [(p["precinct"], p["ward"], p["county_commission_district"]) for p in people] == [
-        ("105-27-001", "105-27", "COOK-2"),
-        ("105-10-031", "105-10", "COOK-4"),
+        ("105-27-1", "105-27", "016-2"),
+        ("105-10-31", "105-10", "016-4"),
         # With no ward in the file there's no ward to place the precinct in.
-        (None, None, "COOK-15"),
-        (None, None, "DUPAGE-4"),
+        (None, None, "016-15"),
+        (None, None, "022-4"),
     ]
 
 
@@ -119,12 +119,16 @@ def test_a_city_commission_voter_is_in_its_county(conn) -> None:
     people = _people(conn)
     # Chicago's commission (105) and suburban Cook's clerk (016) are both Cook.
     assert [
-        (people[voter_id(i)]["jurisdiction"], people[voter_id(i)]["county_code"], people[voter_id(i)]["county_fips"])
+        (
+            people[voter_id(i)]["city_election_board"],
+            people[voter_id(i)]["county_code"],
+            people[voter_id(i)]["county_fips"],
+        )
         for i in (1, 3, 9)
     ] == [
         ("105", "016", "17031"),
-        ("016", "016", "17031"),
-        ("022", "022", "17043"),
+        (None, "016", "17031"),
+        (None, "022", "17043"),
     ]
 
 
@@ -183,8 +187,8 @@ def test_a_county_filter_keeps_its_city_commissions(conn) -> None:
     assert len(_keys(conn, 1)) == 9
 
 
-def test_a_jurisdiction_filter_keeps_only_that_jurisdiction(conn) -> None:
-    _load(conn, filter=ImportFilter(column="jid", values=["105"]))
+def test_a_city_board_filter_keeps_only_that_city(conn) -> None:
+    _load(conn, filter=ImportFilter(column="city_election_board", values=["105"]))
     assert sorted(_people(conn)) == [voter_id(i) for i in (1, 2, 4, 8)]
 
 
@@ -196,7 +200,7 @@ def test_a_file_with_fewer_district_columns_reads(conn, tmp_path) -> None:
     source.write_text(f"{trim(header)}\r\n{trim(first)}\r\n")
     _load(conn, {"file": str(source)})
     avery = _people(conn)[voter_id(1)]
-    assert (avery["precinct"], avery["county_commission_district"]) == ("105-27-001", None)
+    assert (avery["precinct"], avery["county_commission_district"]) == ("105-27-1", None)
 
 
 def test_a_file_missing_required_columns_fails_readably(conn, tmp_path) -> None:

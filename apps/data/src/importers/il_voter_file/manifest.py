@@ -4,7 +4,7 @@ produces, in the sections the segment and zone editors render."""
 from __future__ import annotations
 
 from src.importers.base import EnumValue, FieldDef, Manifest
-from src.importers.il_voter_file.transform import IL_COUNTIES, IL_JURISDICTIONS
+from src.importers.il_voter_file.transform import IL_CITY_COMMISSIONS, IL_COUNTIES
 
 
 def _enum(value: str, label: str) -> EnumValue:
@@ -42,16 +42,17 @@ IL_MANIFEST = Manifest(
             FieldDef(column="phone", label="Phone", filter_kind="phone"),
             FieldDef(column="email", label="Email", filter_kind="email"),
         ],
-        # A jurisdiction is a city election commission (Chicago) or a county
-        # less any commission in it. Precincts and wards carry their
-        # jurisdiction (`105-32-003`, `105-32`), county board districts their
-        # county (`COOK-2`).
+        # Six cities run their own elections; everyone else's board is their
+        # county's. Precincts and wards carry their jurisdiction (`105-32-3`,
+        # `105-32`), county board districts their county (`016-2`).
         [
             FieldDef(
-                column="jurisdiction",
-                label="Jurisdiction",
+                column="city_election_board",
+                label="City Election Board",
                 filter_kind="enum",
-                values=[_enum(code, name) for code, name in sorted(IL_JURISDICTIONS.items(), key=lambda j: j[1])],
+                values=[
+                    _enum(code, city) for code, (city, _) in sorted(IL_CITY_COMMISSIONS.items(), key=lambda c: c[1][0])
+                ],
             ),
             FieldDef(
                 column="precinct",

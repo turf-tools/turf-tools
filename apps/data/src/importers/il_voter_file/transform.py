@@ -9,7 +9,6 @@ took in their last primary (`last_party_voted`). Age is the only birth signal
 
 from __future__ import annotations
 
-import re
 from typing import TYPE_CHECKING
 
 from src.importers.history import VOTING_HISTORY_TYPE, one_vote_per_election_sql
@@ -128,7 +127,7 @@ IL_COUNTIES: dict[str, tuple[str, str]] = {
 }
 
 # A city election commission's jurisdiction code → (city, its county's code).
-# Every other jurisdiction is a county, less any city commission in it.
+# Every other jurisdiction is a county.
 IL_CITY_COMMISSIONS: dict[str, tuple[str, str]] = {
     "104": ("Bloomington", "064"),
     "105": ("Chicago", "016"),
@@ -138,11 +137,6 @@ IL_CITY_COMMISSIONS: dict[str, tuple[str, str]] = {
     "110": ("Rockford", "101"),
 }
 
-# Jurisdiction code → its name: the city for a commission, else the county.
-IL_JURISDICTIONS: dict[str, str] = {
-    **{code: f"{name} County" for code, (name, _) in IL_COUNTIES.items()},
-    **{code: city for code, (city, _) in IL_CITY_COMMISSIONS.items()},
-}
 
 IL_REGISTRATION_STATUSES: dict[str, str] = {"A": "active", "I": "inactive"}
 
@@ -182,10 +176,17 @@ _JID = "lpad(raw.jid, 3, '0')"
 # The voter's county code: their jurisdiction's, or its city commission's county.
 _COMMISSION_COUNTIES = {code: county for code, (_, county) in IL_CITY_COMMISSIONS.items()}
 _COUNTY = f"coalesce({case_from_map(_JID, _COMMISSION_COUNTIES)}, {_JID})"
+# The voter's city election commission's code, if they're registered with one.
+_CITY_BOARD = f"CASE WHEN {_JID} IN ({', '.join(repr(code) for code in IL_CITY_COMMISSIONS)}) THEN {_JID} END"
 
 # Filter columns whose raw text isn't compared as-is: a ZIP may be ZIP+4, so
-# it's matched on its first five digits; the file has no county of its own.
-FILTER_EXPRESSIONS: dict[str, str] = {"votezip": "left(raw.votezip, 5)", "county_code": _COUNTY}
+# it's matched on its first five digits; the file names neither the county nor
+# the city board, only the jurisdiction.
+FILTER_EXPRESSIONS: dict[str, str] = {
+    "votezip": "left(raw.votezip, 5)",
+    "county_code": _COUNTY,
+    "city_election_board": _CITY_BOARD,
+}
 
 
 def _iso_date_sql(col: str) -> str:
@@ -242,11 +243,7 @@ def il_transformation_query(
         filter: optional row filter on a raw column, the dataset's fixed import slice.
     """
     county_fips = {code: fips for code, (_, fips) in IL_COUNTIES.items()}
-    # The county as districts carry it: uppercase, letters only.
-    county_key = case_from_map(
-        _COUNTY, {code: re.sub("[^A-Z]", "", name.upper()) for code, (name, _) in IL_COUNTIES.items()}
-    )
-    ward = f"{_JID} || '-' || lpad(raw.district_wd, 2, '0')"
+    ward = f"{_JID} || '-' || raw.district_wd"
     # The file was written on the day of its newest registration; ages are as of then.
     as_of_year = f"(SELECT year(max(try_strptime(registrationdate, '%m/%d/%Y'))) FROM {registration_table})"
     phone_digits = "regexp_replace(raw.telephone, '[^0-9]', '', 'g')"
@@ -286,15 +283,15 @@ SELECT
     CASE WHEN length({phone_digits}) = 10 THEN {phone_digits} END AS phone,
     CASE WHEN contains(raw.emailaddress, '@') THEN lower(raw.emailaddress) END AS email,
     {_COUNTY} AS county_code,
-    {_JID} AS jurisdiction,
+    {_CITY_BOARD} AS city_election_board,
     {case_from_map(_COUNTY, county_fips)} AS county_fips,
     -- Wards and precincts are numbered within a jurisdiction, and county board
     -- districts within a county, so each carries its place.
     CASE WHEN raw.district_wd IS NOT NULL AND raw.district_pr IS NOT NULL
-        THEN {ward} || '-' || lpad(raw.district_pr, 3, '0')
+        THEN {ward} || '-' || raw.district_pr
     END AS precinct,
     CASE WHEN raw.district_wd IS NOT NULL THEN {ward} END AS ward,
-    {county_key} || '-' || raw.district_cb AS county_commission_district,
+    {_COUNTY} || '-' || raw.district_cb AS county_commission_district,
     coalesce(history.voting_history, CAST([] AS {VOTING_HISTORY_TYPE})) AS voting_history
 FROM {registration_table} AS raw
 LEFT JOIN {history_table} AS history ON history.voter_id = raw.suid
