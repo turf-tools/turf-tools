@@ -18,9 +18,8 @@ from src.importers.sql import case_from_map, where_sql
 if TYPE_CHECKING:
     from src.importers.base import ImportFilter
 
-# County code → (county name, 5-digit Census county FIPS). The state numbers
-# its counties alphabetically, with St. Clair and St. Joseph filed as "Saint".
-# Names and FIPS from the Census Bureau's 2020 Michigan county list.
+# County code → (county name, 5-digit Census county FIPS). Names and FIPS from
+# the Census Bureau's 2020 Michigan county list.
 MI_COUNTIES: dict[str, tuple[str, str]] = {
     "01": ("Alcona", "26001"), "02": ("Alger", "26003"), "03": ("Allegan", "26005"), "04": ("Alpena", "26007"),
     "05": ("Antrim", "26009"), "06": ("Arenac", "26011"), "07": ("Baraga", "26013"), "08": ("Barry", "26015"),

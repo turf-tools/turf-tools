@@ -37,6 +37,25 @@ const miPrecinct = (v: string) => {
 // five digits, house districts to three, the rest to two.
 const miPadded = (width: number) => (v: string) => (/^\d+$/.test(v) ? v.padStart(width, "0") : v);
 
+// Illinois precincts and wards are stored after their jurisdiction's code,
+// zero-padded (`105-32-003`, `105-32`). Accept unpadded numbers and spaces.
+const ilPrecinct = (v: string) => {
+  const m = /^(\d{1,3})[\s-]+(\d{1,2})[\s-]+(\d{1,3})$/.exec(v);
+  return m ? `${m[1]!.padStart(3, "0")}-${m[2]!.padStart(2, "0")}-${m[3]!.padStart(3, "0")}` : v;
+};
+const ilWard = (v: string) => {
+  const m = /^(\d{1,3})[\s-]+(\d{1,2})$/.exec(v);
+  return m ? `${m[1]!.padStart(3, "0")}-${m[2]!.padStart(2, "0")}` : v;
+};
+
+// Illinois county board districts are stored after their county, spelled in
+// capitals without spaces or periods (`COOK-2`, `STCLAIR-3`). Accept any case,
+// a county written as usual, and a space or hyphen before the number.
+const ilCountyLocal = (v: string) => {
+  const m = /^([a-z][a-z. ]*?)[\s-]*(\d+)$/i.exec(v);
+  return m ? `${m[1]!.replace(/[^a-z]/gi, "").toUpperCase()}-${m[2]}` : v;
+};
+
 // Per-(dataset type, field) normalizer for text-multi values. Run on each
 // token at commit time so the canonical form is what gets stored and
 // queried. Anything the normalizer doesn't recognize passes through
@@ -59,6 +78,11 @@ const NORMALIZERS: Record<string, Record<string, (v: string) => string>> = {
     congressional_district: miPadded(2),
     senate_district: miPadded(2),
     house_district: miPadded(3),
+  },
+  il_voter_file: {
+    precinct: ilPrecinct,
+    ward: ilWard,
+    county_commission_district: ilCountyLocal,
   },
 };
 

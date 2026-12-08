@@ -58,6 +58,11 @@ def _filter_columns(importer_cls) -> set[str]:
     return {f.column for f in importer_cls.FILTERS}
 
 
+def _filter_expression(importer_cls, column: str) -> str:
+    """How a filter column reads off the raw table, aliased `raw`."""
+    return importer_cls.FILTER_EXPRESSIONS.get(column, f"raw.{column}")
+
+
 def _load(importer_cls, sample: dict[str, Path], conn, filter: ImportFilter | None = None) -> _Progress:
     progress = _Progress()
     importer_cls().load({key: str(path) for key, path in sample.items()}, SCHEMA, conn, progress, filter)
@@ -107,9 +112,11 @@ def test_voting_history_uses_the_shared_election_types(importer_cls, sample, con
 
 
 @samples
-def test_filter_columns_exist_on_the_raw_table(importer_cls, sample, conn) -> None:
+def test_filter_columns_read_off_the_raw_table(importer_cls, sample, conn) -> None:
     _load(importer_cls, sample, conn)
-    assert _columns(conn, "persons_raw") >= _filter_columns(importer_cls)
+    raw = table_fqn(SCHEMA, "persons_raw")
+    for column in sorted(_filter_columns(importer_cls)):
+        conn.sql(f"SELECT {_filter_expression(importer_cls, column)} FROM {raw} AS raw LIMIT 0").fetchall()
 
 
 @samples
@@ -121,7 +128,8 @@ def test_filter_keeps_exactly_the_matching_rows(importer_cls, sample, conn) -> N
     # table stores only the rows its filter selects.
     commonest = {
         column: conn.sql(
-            f"SELECT {column}, count(*) FROM {raw} WHERE {column} IS NOT NULL GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 1"
+            f"SELECT {_filter_expression(importer_cls, column)} AS value, count(*) FROM {raw} AS raw "
+            "WHERE value IS NOT NULL GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 1"
         ).fetchone()
         for column in sorted(_filter_columns(importer_cls))
     }

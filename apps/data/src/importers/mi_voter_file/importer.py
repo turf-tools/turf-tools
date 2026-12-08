@@ -21,7 +21,7 @@ from src.importers.base import (
 from src.importers.history import group_votes
 from src.importers.mi_voter_file.decode import create_empty_history, read_history, read_voter_list
 from src.importers.mi_voter_file.manifest import MI_MANIFEST
-from src.importers.mi_voter_file.transform import mi_transformation_query, mi_votes_query
+from src.importers.mi_voter_file.transform import FILTER_EXPRESSIONS, mi_transformation_query, mi_votes_query
 from src.importers.validate import validated_persons
 from src.tables import ensure_schema, table_fqn
 
@@ -60,6 +60,7 @@ class MiVoterFileImporter:
         FilterSpec(column="state_house_district_code", label="House district"),
         FilterSpec(column="zip_code", label="ZIP code"),
     )
+    FILTER_EXPRESSIONS = FILTER_EXPRESSIONS
     PROGRESS_STEPS = 4  # voter list, history, transform, validate
 
     def manifest(self) -> Manifest:
