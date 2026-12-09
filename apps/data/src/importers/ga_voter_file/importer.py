@@ -75,6 +75,7 @@ class GaVoterFileImporter:
         FilterSpec(column="state_house_district", label="House district"),
         FilterSpec(column="residence_zipcode", label="ZIP code"),
     )
+    FILTER_EXPRESSIONS = FILTER_EXPRESSIONS
     PROGRESS_STEPS = 4  # voter list, history, transform, validate
 
     def manifest(self) -> Manifest:

@@ -430,7 +430,7 @@ def osm_addresses(
 
 
 # ---------------------------------------------------------------------------
-# Node 3 – landuse=residential polygons (for the future complex-override step)
+# Node 3 – landuse=residential polygons (for geocode's `osm_complex` placement)
 # ---------------------------------------------------------------------------
 
 
@@ -442,9 +442,10 @@ def osm_landuse_residential(
     """Assembled `landuse=residential` polygons. Way-only — multipolygon
     relations are rare (~14 of ~13k state-wide) and skipped in v1.
 
-    Used downstream as the test for "is this voter inside a residential
-    complex" — the complex-centroid override step that bypasses the
-    blockface projection.
+    Geocoding places a voter whose OSM building is inside one at that
+    building's centroid rather than projecting onto the blockface
+    (`osm_complex`). Mappers draw these areas at every scale, from one
+    housing complex to each city block.
 
     Incremental per state: skips states already loaded.
     """

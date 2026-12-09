@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import json
 import os
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, ClassVar
 
 from src.importers.base import (
     FilterSpec,
@@ -82,6 +82,7 @@ class NyVoterFileImporter:
         FilterSpec(column="countycode", label="County"),
         FilterSpec(column="rzip5", label="ZIP code"),
     )
+    FILTER_EXPRESSIONS: ClassVar[Mapping[str, str]] = {}
     PROGRESS_STEPS = 3  # decode, transform, parse+validate
 
     def manifest(self) -> Manifest:

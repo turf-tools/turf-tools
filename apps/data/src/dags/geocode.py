@@ -8,7 +8,7 @@ describes) and produces a per-voter position. Two mutually-exclusive paths;
 - `refined_positions` — for TIGER-matched voters. Project the OSM
   building centroid onto the matched blockface (or use the OSM
   centroid directly when the projection clamps or the building sits
-  inside a residential complex).
+  inside any OSM `landuse=residential` area).
 
 - `osm_only_matches` — for TIGER-miss voters. Look the voter up
   directly in OSM and snap them to the nearest blockface in their zip
@@ -88,11 +88,11 @@ def refined_positions(
          street is one word of their TIGER street's name (`Esplanade` for
          `Esplanade Ave`), within `NEARBY_MATCH_M` of their blockface, when
          no other road with that word lies within `NEARBY_MATCH_M` of it.
-      2. If matched AND the building centroid is inside an OSM
-         `landuse=residential` polygon (large residential complexes
-         where individual buildings sit well off any road), use the
-         OSM centroid directly — no road projection, no perpendicular
-         offset.
+      2. If matched AND the building centroid is inside any OSM
+         `landuse=residential` area, use the OSM centroid directly — no
+         road projection, no perpendicular offset. Mappers draw these
+         areas at every scale, from one housing complex to each city
+         block, so the rule covers ordinary blocks as well as complexes.
       3. Else if matched AND the OSM centroid projects strictly onto
          the matched TIGER blockface (`osm_frac ∈ (0, 1)`):
          `fraction = ST_LineLocatePoint(blockface, OSM)` projects the
@@ -113,7 +113,7 @@ def refined_positions(
          stay ≥ `MIN_BUILDING_SPACING_M` apart.
 
     `position_source` is one of:
-      - `osm_complex`     — OSM centroid, inside a residential complex
+      - `osm_complex`     — OSM centroid, inside a `landuse=residential` area
       - `osm_matched`     — fraction from OSM projection onto the blockface
       - `osm_off_segment` — OSM centroid (projection clamped on matched blockface)
       - `tiger_only`      — fraction from DENSE_RANK fallback
@@ -505,10 +505,8 @@ def refined_positions(
         FROM final_geom f
         LEFT JOIN _voter_with_osm v ON v.external_id = f.external_id
         UNION ALL
-        -- in_complex: OSM centroid for voters inside a
-        -- landuse=residential polygon. Buildings in those polygons
-        -- typically don't have a meaningful relationship to a road
-        -- edge, so we don't project.
+        -- in_complex: OSM centroid, unprojected, for voters inside any
+        -- landuse=residential area.
         SELECT external_id,
                osm_lat  AS latitude,
                osm_lon  AS longitude,

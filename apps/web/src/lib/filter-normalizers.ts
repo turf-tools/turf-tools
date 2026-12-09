@@ -37,6 +37,25 @@ const miPrecinct = (v: string) => {
 // five digits, house districts to three, the rest to two.
 const miPadded = (width: number) => (v: string) => (/^\d+$/.test(v) ? v.padStart(width, "0") : v);
 
+// Illinois precincts and wards are stored after their jurisdiction's
+// zero-padded code, with their own numbers as the file writes them
+// (`105-32-3`, `105-32`). Accept an unpadded code, padded numbers, and spaces.
+const ilPrecinct = (v: string) => {
+  const m = /^(\d{1,3})[\s-]+(\d+)[\s-]+(\d+)$/.exec(v);
+  return m ? `${m[1]!.padStart(3, "0")}-${Number(m[2])}-${Number(m[3])}` : v;
+};
+const ilWard = (v: string) => {
+  const m = /^(\d{1,3})[\s-]+(\d+)$/.exec(v);
+  return m ? `${m[1]!.padStart(3, "0")}-${Number(m[2])}` : v;
+};
+
+// Illinois county board districts are stored after their county's code,
+// zero-padded (`016-2`). Accept an unpadded code and a space.
+const ilCountyLocal = (v: string) => {
+  const m = /^(\d{1,3})[\s-]+(\d+)$/.exec(v);
+  return m ? `${m[1]!.padStart(3, "0")}-${m[2]}` : v;
+};
+
 // Per-(dataset type, field) normalizer for text-multi values. Run on each
 // token at commit time so the canonical form is what gets stored and
 // queried. Anything the normalizer doesn't recognize passes through
@@ -59,6 +78,11 @@ const NORMALIZERS: Record<string, Record<string, (v: string) => string>> = {
     congressional_district: miPadded(2),
     senate_district: miPadded(2),
     house_district: miPadded(3),
+  },
+  il_voter_file: {
+    precinct: ilPrecinct,
+    ward: ilWard,
+    county_commission_district: ilCountyLocal,
   },
 };
 

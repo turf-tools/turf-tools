@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 from src.importers.base import FilterSpec, ImportFilter, SourceSpec, check_import_inputs
 from src.importers.fl_voter_file.decode import create_empty_history, read_history, read_registration
 from src.importers.fl_voter_file.manifest import FL_MANIFEST
-from src.importers.fl_voter_file.transform import fl_transformation_query, fl_votes_query
+from src.importers.fl_voter_file.transform import FILTER_EXPRESSIONS, fl_transformation_query, fl_votes_query
 from src.importers.history import group_votes
 from src.importers.validate import validated_persons
 from src.tables import ensure_schema, table_fqn
@@ -53,6 +53,7 @@ class FlVoterFileImporter:
         FilterSpec(column="senate_district", label="Senate district"),
         FilterSpec(column="residence_zipcode", label="ZIP code"),
     )
+    FILTER_EXPRESSIONS = FILTER_EXPRESSIONS
     PROGRESS_STEPS = 4  # registration, history, transform, validate
 
     def manifest(self) -> Manifest:

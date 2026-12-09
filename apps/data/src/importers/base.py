@@ -268,6 +268,10 @@ class Importer(Protocol):
     SOURCES: tuple[SourceSpec, ...]
     # Decoded source columns an `ImportFilter` may name.
     FILTERS: tuple[FilterSpec, ...]
+    # Filter columns read through an SQL expression over the raw table
+    # (aliased `raw`) rather than as stored: a column compared in another form
+    # (`left(raw.zip_code, 5)`), or one computed from the source's own.
+    FILTER_EXPRESSIONS: Mapping[str, str]
     # Number of times `load` calls `progress.advance()`, so the job can size the
     # progress total (these stages + the DAG's nodes) before running.
     PROGRESS_STEPS: int

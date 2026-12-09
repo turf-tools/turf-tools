@@ -33,10 +33,8 @@ NY_REGISTRATION_STATUSES: dict[str, str] = {
     "17": "preregistered",
 }
 
-# BOE county code → (county name, 5-digit Census county FIPS). BOE codes run
-# alphabetically with St. Lawrence after Seneca; FIPS files it as "Saint",
-# before Saratoga. Names and FIPS from the Census Bureau's 2020 New York county
-# list.
+# BOE county code → (county name, 5-digit Census county FIPS). Names and FIPS
+# from the Census Bureau's 2020 New York county list.
 NY_COUNTIES: dict[str, tuple[str, str]] = {
     "01": ("Albany", "36001"), "02": ("Allegany", "36003"), "03": ("Bronx", "36005"), "04": ("Broome", "36007"),
     "05": ("Cattaraugus", "36009"), "06": ("Cayuga", "36011"), "07": ("Chautauqua", "36013"),
