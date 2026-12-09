@@ -47,14 +47,6 @@ IL_MANIFEST = Manifest(
         # `105-32`), county board districts their county (`016-2`).
         [
             FieldDef(
-                column="city_election_board",
-                label="City Election Board",
-                filter_kind="enum",
-                values=[
-                    _enum(code, city) for code, (city, _) in sorted(IL_CITY_COMMISSIONS.items(), key=lambda c: c[1][0])
-                ],
-            ),
-            FieldDef(
                 column="precinct",
                 label="Precinct",
                 filter_kind="text-multi",
@@ -69,6 +61,14 @@ IL_MANIFEST = Manifest(
                 key_group_label="Wards",
             ),
             FieldDef(column="county_commission_district", label="County Board District", filter_kind="text-multi"),
+            FieldDef(
+                column="city_election_board",
+                label="City Election Board",
+                filter_kind="enum",
+                values=[
+                    _enum(code, city) for code, (city, _) in sorted(IL_CITY_COMMISSIONS.items(), key=lambda c: c[1][0])
+                ],
+            ),
         ],
         [
             FieldDef(column="registration_date", label="Registration Date", filter_kind="date-range"),
