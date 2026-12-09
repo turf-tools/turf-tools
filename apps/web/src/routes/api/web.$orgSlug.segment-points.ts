@@ -53,6 +53,7 @@ export const Route = createFileRoute("/api/web/$orgSlug/segment-points")({
               keyFilter: body.keyFilter,
               orgSlug: context.orgSlug,
             }),
+            signal: request.signal,
           });
           if (!upstream.ok) {
             return new Response(await upstream.text(), { status: upstream.status });
