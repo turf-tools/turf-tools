@@ -9,14 +9,9 @@ took in their last primary (`last_party_voted`). Age is the only birth signal
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
 from src.importers.history import VOTING_HISTORY_TYPE, one_vote_per_election_sql
 from src.importers.il_voter_file.decode import HISTORY_SLOTS
 from src.importers.sql import case_from_map, where_sql
-
-if TYPE_CHECKING:
-    from src.importers.base import ImportFilter
 
 # County code → (county name, 5-digit Census county FIPS). Codes from the
 # Board's "Jurisdiction Commission Codes", which number the counties 001–102;
@@ -175,18 +170,10 @@ IL_ELECTION_EXCEPTIONS: dict[tuple[str, str], str] = {
 _JID = "lpad(raw.jid, 3, '0')"
 # The voter's county code: their jurisdiction's, or its city commission's county.
 _COMMISSION_COUNTIES = {code: county for code, (_, county) in IL_CITY_COMMISSIONS.items()}
-_COUNTY = f"coalesce({case_from_map(_JID, _COMMISSION_COUNTIES)}, {_JID})"
+COUNTY_CODE_SQL = f"coalesce({case_from_map(_JID, _COMMISSION_COUNTIES)}, {_JID})"
 # The voter's city election commission's code, if they're registered with one.
-_CITY_BOARD = f"CASE WHEN {_JID} IN ({', '.join(repr(code) for code in IL_CITY_COMMISSIONS)}) THEN {_JID} END"
-
-# Filter columns whose raw text isn't compared as-is: a ZIP may be ZIP+4, so
-# it's matched on its first five digits; the file names neither the county nor
-# the city board, only the jurisdiction.
-FILTER_EXPRESSIONS: dict[str, str] = {
-    "votezip": "left(raw.votezip, 5)",
-    "county_code": _COUNTY,
-    "city_election_board": _CITY_BOARD,
-}
+_BOARD_CODES = ", ".join(repr(code) for code in IL_CITY_COMMISSIONS)
+CITY_ELECTION_BOARD_SQL = f"CASE WHEN {_JID} IN ({_BOARD_CODES}) THEN {_JID} END"
 
 
 def _iso_date_sql(col: str) -> str:
@@ -202,14 +189,14 @@ def _election_type_sql(jid: str, code: str) -> str:
     return f"CASE {exceptions} ELSE {case_from_map(code, IL_ELECTION_TYPES, default='other')} END"
 
 
-def il_votes_query(registration_table: str, filter: ImportFilter | None = None) -> str:
+def il_votes_query(registration_table: str, predicate: str | None = None) -> str:
     """SQL reducing the history slots of the voters the filter keeps to one vote
     per voter per election. History has no jurisdiction of its own, so each vote
     is typed in the voter's current one."""
     slots = "\n    UNION ALL\n    ".join(
         f"SELECT raw.suid AS voter_id, {_JID} AS jid, raw.electiondate{n} AS election_date, "
         f"upper(raw.electiontype{n}) AS code, upper(raw.party{n}) AS party "
-        f"FROM {registration_table} AS raw {where_sql(filter, FILTER_EXPRESSIONS)}"
+        f"FROM {registration_table} AS raw {where_sql(predicate)}"
         for n in range(1, HISTORY_SLOTS + 1)
     )
     votes = f"""
@@ -231,7 +218,7 @@ def il_votes_query(registration_table: str, filter: ImportFilter | None = None) 
 def il_transformation_query(
     registration_table: str,
     history_table: str,
-    filter: ImportFilter | None = None,
+    predicate: str | None = None,
 ) -> str:
     """SQL mapping the raw voter file, joined to the grouped history, to the
     Person schema.
@@ -240,7 +227,8 @@ def il_transformation_query(
         registration_table: fully-qualified raw voter file (`persons_raw`).
         history_table: fully-qualified grouped history table, one
             `voting_history` per voter (`group_votes`).
-        filter: optional row filter on a raw column, the dataset's fixed import slice.
+        predicate: the dataset's fixed import slice, a condition on the raw
+            table (`filter_predicate`); None keeps everyone.
     """
     county_fips = {code: fips for code, (_, fips) in IL_COUNTIES.items()}
     ward = f"{_JID} || '-' || raw.district_wd"
@@ -282,18 +270,18 @@ SELECT
     coalesce(list_filter(history.voting_history, e -> e.party IS NOT NULL)[-1].party, 'none') AS last_party_voted,
     CASE WHEN length({phone_digits}) = 10 THEN {phone_digits} END AS phone,
     CASE WHEN contains(raw.emailaddress, '@') THEN lower(raw.emailaddress) END AS email,
-    {_COUNTY} AS county_code,
-    {_CITY_BOARD} AS city_election_board,
-    {case_from_map(_COUNTY, county_fips)} AS county_fips,
+    {COUNTY_CODE_SQL} AS county_code,
+    {CITY_ELECTION_BOARD_SQL} AS city_election_board,
+    {case_from_map(COUNTY_CODE_SQL, county_fips)} AS county_fips,
     -- Wards and precincts are numbered within a jurisdiction, and county board
     -- districts within a county, so each carries its place.
     CASE WHEN raw.district_wd IS NOT NULL AND raw.district_pr IS NOT NULL
         THEN {ward} || '-' || raw.district_pr
     END AS precinct,
     CASE WHEN raw.district_wd IS NOT NULL THEN {ward} END AS ward,
-    {_COUNTY} || '-' || raw.district_cb AS county_commission_district,
+    {COUNTY_CODE_SQL} || '-' || raw.district_cb AS county_commission_district,
     coalesce(history.voting_history, CAST([] AS {VOTING_HISTORY_TYPE})) AS voting_history
 FROM {registration_table} AS raw
 LEFT JOIN {history_table} AS history ON history.voter_id = raw.suid
-{where_sql(filter, FILTER_EXPRESSIONS)}
+{where_sql(predicate)}
 """

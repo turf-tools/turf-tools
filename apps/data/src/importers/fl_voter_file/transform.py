@@ -8,13 +8,8 @@ Florida's own values otherwise.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
 from src.importers.history import VOTING_HISTORY_TYPE, one_vote_per_election_sql
 from src.importers.sql import case_from_map, county_local_sql, where_sql
-
-if TYPE_CHECKING:
-    from src.importers.base import ImportFilter
 
 # DOS county code → (county name, 5-digit Census county FIPS). Names as the
 # layout spells them; FIPS from the Census Bureau's 2020 Florida county list.
@@ -136,10 +131,6 @@ _REGULAR_ELECTION_MONTHS: dict[str, tuple[str, int, str]] = {
 # ballots not counted and N is "did not vote", so they aren't votes.
 FL_VOTING_METHODS: dict[str, str] = {"Y": "poll_site", "E": "early_voting", "A": "absentee"}
 
-# Filter columns whose raw text isn't compared as-is: a ZIP may be ZIP+4 run
-# together, so it's matched on its first five digits.
-FILTER_EXPRESSIONS: dict[str, str] = {"residence_zipcode": "left(raw.residence_zipcode, 5)"}
-
 
 def _election_type_sql(code: str, date: str) -> str:
     """SQL mapping an election type code and its DATE to the canonical type."""
@@ -157,7 +148,7 @@ def _iso_date_sql(col: str) -> str:
     return f"strftime(try_strptime({col}, '%m/%d/%Y'), '%Y-%m-%d')"
 
 
-def fl_votes_query(registration_table: str, history_table: str, filter: ImportFilter | None = None) -> str:
+def fl_votes_query(registration_table: str, history_table: str, predicate: str | None = None) -> str:
     """SQL reducing raw history to one counted vote per voter per election.
 
     Restricted to the voters the filter keeps, and joined on voter ID alone,
@@ -181,7 +172,7 @@ def fl_votes_query(registration_table: str, history_table: str, filter: ImportFi
         FROM {history_table} AS h
         WHERE h.history_code IN ({counted})
           AND h.voter_id IN (
-              SELECT raw.voter_id FROM {registration_table} AS raw {where_sql(filter, FILTER_EXPRESSIONS)}
+              SELECT raw.voter_id FROM {registration_table} AS raw {where_sql(predicate)}
           )
     )
 """
@@ -191,7 +182,7 @@ def fl_votes_query(registration_table: str, history_table: str, filter: ImportFi
 def fl_transformation_query(
     registration_table: str,
     history_table: str,
-    filter: ImportFilter | None = None,
+    predicate: str | None = None,
 ) -> str:
     """SQL mapping the raw registration table, joined to the grouped history,
     to the Person schema.
@@ -200,8 +191,8 @@ def fl_transformation_query(
         registration_table: fully-qualified raw registration table (`persons_raw`).
         history_table: fully-qualified grouped history table, one
             `voting_history` per voter (`group_votes`).
-        filter: optional row filter on a raw registration column, the dataset's
-            fixed import slice.
+        predicate: the dataset's fixed import slice, a condition on the raw
+            table (`filter_predicate`); None keeps everyone.
     """
     county_fips = {code: fips for code, (_, fips) in FL_COUNTIES.items()}
     return f"""
@@ -211,7 +202,7 @@ WITH reg AS (
         regexp_replace(raw.residence_address_line_1, '\\s+', ' ', 'g') AS line_1,
         regexp_replace(raw.residence_zipcode, '[^0-9]', '', 'g') AS zip_digits
     FROM {registration_table} AS raw
-    {where_sql(filter, FILTER_EXPRESSIONS)}
+    {where_sql(predicate)}
 )
 SELECT
     raw.voter_id AS external_id,

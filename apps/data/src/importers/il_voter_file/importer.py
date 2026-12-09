@@ -17,7 +17,13 @@ from src.importers.base import FilterSpec, ImportFilter, SourceSpec, check_impor
 from src.importers.history import group_votes
 from src.importers.il_voter_file.decode import read_voter_file
 from src.importers.il_voter_file.manifest import IL_MANIFEST
-from src.importers.il_voter_file.transform import FILTER_EXPRESSIONS, il_transformation_query, il_votes_query
+from src.importers.il_voter_file.transform import (
+    CITY_ELECTION_BOARD_SQL,
+    COUNTY_CODE_SQL,
+    il_transformation_query,
+    il_votes_query,
+)
+from src.importers.sql import filter_predicate
 from src.importers.validate import validated_persons
 from src.tables import ensure_schema, table_fqn
 
@@ -41,16 +47,11 @@ class IlVoterFileImporter:
             description="URL of a .txt, .csv, or .zip file",
         ),
     )
-    # Wards and county board districts are numbered within a place, so a
-    # number alone would select one in every city or county.
     FILTERS = (
-        # Both computed from the jurisdiction (`FILTER_EXPRESSIONS`): Chicago's
-        # board is `105`, in Cook, `016`.
-        FilterSpec(column="county_code", label="County"),
-        FilterSpec(column="city_election_board", label="City election board"),
-        FilterSpec(column="votezip", label="ZIP code"),
+        FilterSpec(column="county_code", field="county_code", expression=COUNTY_CODE_SQL),
+        FilterSpec(column="city_election_board", field="city_election_board", expression=CITY_ELECTION_BOARD_SQL),
+        FilterSpec(column="votezip", field="zip5", expression="left(raw.votezip, 5)"),
     )
-    FILTER_EXPRESSIONS = FILTER_EXPRESSIONS
     PROGRESS_STEPS = 3  # voter file, transform, validate
 
     def manifest(self) -> Manifest:
@@ -68,6 +69,7 @@ class IlVoterFileImporter:
         """Read the voter file → transform → validate. Reports one progress
         step per stage (`PROGRESS_STEPS`)."""
         check_import_inputs(self, sources, filter)
+        predicate = filter_predicate(filter, self.FILTERS)
         ensure_schema(conn, schema)
         registration_fqn = table_fqn(schema, "persons_raw")
 
@@ -75,10 +77,10 @@ class IlVoterFileImporter:
         progress.advance()
 
         votes_fqn = table_fqn(schema, "voting_history_votes")
-        conn.execute(f"CREATE OR REPLACE TABLE {votes_fqn} AS {il_votes_query(registration_fqn, filter)}")
+        conn.execute(f"CREATE OR REPLACE TABLE {votes_fqn} AS {il_votes_query(registration_fqn, predicate)}")
         grouped_fqn = table_fqn(schema, "voting_history_grouped")
         group_votes(votes_fqn, grouped_fqn, conn)
-        query = il_transformation_query(registration_fqn, grouped_fqn, filter)
+        query = il_transformation_query(registration_fqn, grouped_fqn, predicate)
         conn.execute(f"CREATE OR REPLACE TABLE {table_fqn(schema, 'persons_validated')} AS {query}")
         progress.advance()
 

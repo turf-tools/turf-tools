@@ -168,7 +168,20 @@ class SourceSpec(_CamelModel):
 
 
 class FilterSpec(_CamelModel):
-    """A source column an `ImportFilter` may name, with its form label."""
+    """A source column an `ImportFilter` may name, and the manifest field it
+    fills (`FieldDef.identifier`), whose label the import form shows.
+    `expression` is SQL over the raw table (aliased `raw`) for a column read in
+    another form (`left(raw.zip_code, 5)`, a ZIP+4 by its first five digits) or
+    computed from the source's own; None compares the column as stored."""
+
+    column: str
+    field: str
+    expression: str | None = None
+
+
+class ImportFilterOption(_CamelModel):
+    """A filter column as the import form offers it, labelled as its field is
+    in the segment editor."""
 
     column: str
     label: str
@@ -182,7 +195,7 @@ class ImporterSpec(_CamelModel):
     name: str
     label: str
     sources: list[SourceSpec]
-    filters: list[FilterSpec]
+    filters: list[ImportFilterOption]
 
 
 class InvalidImportFilterError(ValueError):
@@ -266,12 +279,10 @@ class Importer(Protocol):
     LABEL: str
     # The files `load` reads, keyed in its `sources` mapping.
     SOURCES: tuple[SourceSpec, ...]
-    # Decoded source columns an `ImportFilter` may name.
+    # Decoded source columns an `ImportFilter` may name. Each value must be
+    # unique statewide, so codes numbered within a place (precincts, wards)
+    # aren't import filters.
     FILTERS: tuple[FilterSpec, ...]
-    # Filter columns read through an SQL expression over the raw table
-    # (aliased `raw`) rather than as stored: a column compared in another form
-    # (`left(raw.zip_code, 5)`), or one computed from the source's own.
-    FILTER_EXPRESSIONS: Mapping[str, str]
     # Number of times `load` calls `progress.advance()`, so the job can size the
     # progress total (these stages + the DAG's nodes) before running.
     PROGRESS_STEPS: int
@@ -292,11 +303,20 @@ class Importer(Protocol):
 
 
 def importer_spec(importer: type[Importer]) -> ImporterSpec:
+    """The importer as the web offers it. Its filters take their fields'
+    labels and order from the manifest, so the import form lists them as the
+    segment editor does."""
+    fields = [fd for section in importer().manifest().fields for fd in section]
+    position = {fd.identifier: i for i, fd in enumerate(fields)}
+    labels = {fd.identifier: fd.label for fd in fields}
     return ImporterSpec(
         name=importer.name,
         label=importer.LABEL,
         sources=list(importer.SOURCES),
-        filters=list(importer.FILTERS),
+        filters=[
+            ImportFilterOption(column=f.column, label=labels[f.field])
+            for f in sorted(importer.FILTERS, key=lambda f: position[f.field])
+        ],
     )
 
 

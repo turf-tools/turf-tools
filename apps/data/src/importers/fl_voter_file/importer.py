@@ -15,8 +15,9 @@ from typing import TYPE_CHECKING
 from src.importers.base import FilterSpec, ImportFilter, SourceSpec, check_import_inputs
 from src.importers.fl_voter_file.decode import create_empty_history, read_history, read_registration
 from src.importers.fl_voter_file.manifest import FL_MANIFEST
-from src.importers.fl_voter_file.transform import FILTER_EXPRESSIONS, fl_transformation_query, fl_votes_query
+from src.importers.fl_voter_file.transform import fl_transformation_query, fl_votes_query
 from src.importers.history import group_votes
+from src.importers.sql import filter_predicate
 from src.importers.validate import validated_persons
 from src.tables import ensure_schema, table_fqn
 
@@ -47,13 +48,12 @@ class FlVoterFileImporter:
         ),
     )
     FILTERS = (
-        FilterSpec(column="county_code", label="County"),
-        FilterSpec(column="congressional_district", label="Congressional district"),
-        FilterSpec(column="house_district", label="House district"),
-        FilterSpec(column="senate_district", label="Senate district"),
-        FilterSpec(column="residence_zipcode", label="ZIP code"),
+        FilterSpec(column="county_code", field="county_code"),
+        FilterSpec(column="congressional_district", field="congressional_district"),
+        FilterSpec(column="house_district", field="house_district"),
+        FilterSpec(column="senate_district", field="senate_district"),
+        FilterSpec(column="residence_zipcode", field="zip5", expression="left(raw.residence_zipcode, 5)"),
     )
-    FILTER_EXPRESSIONS = FILTER_EXPRESSIONS
     PROGRESS_STEPS = 4  # registration, history, transform, validate
 
     def manifest(self) -> Manifest:
@@ -72,6 +72,7 @@ class FlVoterFileImporter:
         TableRef the shared pipeline reads from. Reports one progress step per
         stage (`PROGRESS_STEPS`)."""
         check_import_inputs(self, sources, filter)
+        predicate = filter_predicate(filter, self.FILTERS)
         ensure_schema(conn, schema)
         registration_fqn = table_fqn(schema, "persons_raw")
         history_fqn = table_fqn(schema, "voting_history_raw")
@@ -87,10 +88,11 @@ class FlVoterFileImporter:
         progress.advance()
 
         votes_fqn = table_fqn(schema, "voting_history_votes")
-        conn.execute(f"CREATE OR REPLACE TABLE {votes_fqn} AS {fl_votes_query(registration_fqn, history_fqn, filter)}")
+        votes_sql = fl_votes_query(registration_fqn, history_fqn, predicate)
+        conn.execute(f"CREATE OR REPLACE TABLE {votes_fqn} AS {votes_sql}")
         grouped_fqn = table_fqn(schema, "voting_history_grouped")
         group_votes(votes_fqn, grouped_fqn, conn)
-        query = fl_transformation_query(registration_fqn, grouped_fqn, filter)
+        query = fl_transformation_query(registration_fqn, grouped_fqn, predicate)
         conn.execute(f"CREATE OR REPLACE TABLE {table_fqn(schema, 'persons_validated')} AS {query}")
         progress.advance()
 

@@ -25,7 +25,6 @@ from src.importers.carry import carry_forward
 from src.importers.ga_voter_file.decode import GA_LAYOUT, create_empty_history, read_history, source_format
 from src.importers.ga_voter_file.manifest import GA_MANIFEST
 from src.importers.ga_voter_file.transform import (
-    FILTER_EXPRESSIONS,
     ga_last_party_query,
     ga_transformation_query,
     ga_votes_query,
@@ -68,14 +67,13 @@ class GaVoterFileImporter:
         ),
     )
     FILTERS = (
-        FilterSpec(column="county", label="County"),
-        FilterSpec(column="municipality", label="Municipality"),
-        FilterSpec(column="congressional_district", label="Congressional district"),
-        FilterSpec(column="state_senate_district", label="Senate district"),
-        FilterSpec(column="state_house_district", label="House district"),
-        FilterSpec(column="residence_zipcode", label="ZIP code"),
+        FilterSpec(column="county", field="county_code"),
+        FilterSpec(column="municipality", field="municipality"),
+        FilterSpec(column="congressional_district", field="congressional_district"),
+        FilterSpec(column="state_senate_district", field="senate_district"),
+        FilterSpec(column="state_house_district", field="house_district"),
+        FilterSpec(column="residence_zipcode", field="zip5", expression="left(raw.residence_zipcode, 5)"),
     )
-    FILTER_EXPRESSIONS = FILTER_EXPRESSIONS
     PROGRESS_STEPS = 4  # voter list, history, transform, validate
 
     def manifest(self) -> Manifest:
@@ -93,6 +91,7 @@ class GaVoterFileImporter:
         """Read the voter list (+ optional history), add what the base version
         carries forward → transform → validate."""
         check_import_inputs(self, sources, filter, update=base_schema is not None)
+        predicate = filter_predicate(filter, self.FILTERS)
         ensure_schema(conn, schema)
         registration_fqn = table_fqn(schema, "persons_raw")
         history_fqn = table_fqn(schema, "voting_history_raw")
@@ -107,18 +106,19 @@ class GaVoterFileImporter:
             read_history(history, history_fqn, conn)
         else:
             create_empty_history(history_fqn, conn)
-        carry_forward(self, sources, schema, base_schema, conn, filter_predicate(filter, FILTER_EXPRESSIONS))
+        carry_forward(self, sources, schema, base_schema, conn, predicate)
         progress.advance()
 
         votes_fqn = table_fqn(schema, "voting_history_votes")
-        conn.execute(f"CREATE OR REPLACE TABLE {votes_fqn} AS {ga_votes_query(registration_fqn, history_fqn, filter)}")
+        votes_sql = ga_votes_query(registration_fqn, history_fqn, predicate)
+        conn.execute(f"CREATE OR REPLACE TABLE {votes_fqn} AS {votes_sql}")
         grouped_fqn = table_fqn(schema, "voting_history_grouped")
         group_votes(votes_fqn, grouped_fqn, conn)
         party_fqn = table_fqn(schema, "voting_history_party")
         conn.execute(
-            f"CREATE OR REPLACE TABLE {party_fqn} AS {ga_last_party_query(registration_fqn, history_fqn, filter)}"
+            f"CREATE OR REPLACE TABLE {party_fqn} AS {ga_last_party_query(registration_fqn, history_fqn, predicate)}"
         )
-        query = ga_transformation_query(registration_fqn, grouped_fqn, party_fqn, filter)
+        query = ga_transformation_query(registration_fqn, grouped_fqn, party_fqn, predicate)
         conn.execute(f"CREATE OR REPLACE TABLE {table_fqn(schema, 'persons_validated')} AS {query}")
         progress.advance()
 

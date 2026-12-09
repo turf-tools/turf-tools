@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import json
 import os
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING
 
 from src.importers.base import (
     FilterSpec,
@@ -28,6 +28,7 @@ from src.importers.ny_voter_file.decode import NOT_PURGED, NY_LAYOUT, decode_raw
 from src.importers.ny_voter_file.manifest import NY_MANIFEST
 from src.importers.ny_voter_file.transform import ny_sboe_transformation_query
 from src.importers.ny_voter_file.voting_history import parse_voting_history
+from src.importers.sql import filter_predicate
 from src.importers.streams import check_source_exists
 from src.importers.tabular import csv_has_header, load_tabular_to_table
 from src.importers.validate import validated_persons
@@ -73,16 +74,13 @@ class NyVoterFileImporter:
             description="URL of a .txt, .csv, or .parquet file",
         ),
     )
-    # Geographic slices worth fixing a dataset to. Election district is left
-    # out: it's only unique within a county.
     FILTERS = (
-        FilterSpec(column="cd", label="Congressional district"),
-        FilterSpec(column="ad", label="Assembly district"),
-        FilterSpec(column="sd", label="Senate district"),
-        FilterSpec(column="countycode", label="County"),
-        FilterSpec(column="rzip5", label="ZIP code"),
+        FilterSpec(column="cd", field="congressional_district"),
+        FilterSpec(column="ad", field="assembly_district"),
+        FilterSpec(column="sd", field="senate_district"),
+        FilterSpec(column="countycode", field="county_code"),
+        FilterSpec(column="rzip5", field="zip5"),
     )
-    FILTER_EXPRESSIONS: ClassVar[Mapping[str, str]] = {}
     PROGRESS_STEPS = 3  # decode, transform, parse+validate
 
     def manifest(self) -> Manifest:
@@ -101,6 +99,7 @@ class NyVoterFileImporter:
         Returns the `persons_validated` TableRef the shared pipeline reads from.
         Reports one progress step per stage (`PROGRESS_STEPS`)."""
         check_import_inputs(self, sources, filter)
+        predicate = filter_predicate(filter, self.FILTERS)
         source = sources["file"].strip()
         fmt = source_format(source)
         if fmt is None:
@@ -127,7 +126,7 @@ class NyVoterFileImporter:
         # 2. Transform to the canonical Person schema (raw New York codes → canonical
         #    labels, address assembly, etc.). `voter_history` rides through as a
         #    transient raw column for step 3.
-        query = ny_sboe_transformation_query(source_table=raw_fqn, filter=filter)
+        query = ny_sboe_transformation_query(source_table=raw_fqn, predicate=predicate)
         conn.execute(f"CREATE OR REPLACE TABLE {transformed_fqn} AS {query}")
         progress.advance()
 

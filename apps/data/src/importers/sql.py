@@ -5,9 +5,9 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Mapping, Sequence
 
-    from src.importers.base import ImportFilter
+    from src.importers.base import FilterSpec, ImportFilter
 
 
 def case_from_map(col: str, mapping: Mapping[str, str], default: str | None = None) -> str:
@@ -26,18 +26,18 @@ def county_local_sql(col: str, county: str, *, county_first: bool = True) -> str
     return f"CASE WHEN {col} IS NULL THEN NULL ELSE {joined} END"
 
 
-def filter_predicate(filter: ImportFilter | None, expressions: Mapping[str, str] | None = None) -> str | None:
+def filter_predicate(filter: ImportFilter | None, filters: Sequence[FilterSpec]) -> str | None:
     """The condition over the raw table (aliased `raw`) that keeps the rows
-    `filter` selects, or None without one. `expressions` stands in for a column
-    the filter compares in another form (`left(raw.residence_zipcode, 5)`)."""
+    `filter` selects, or None without one. The filter's column reads through its
+    `FilterSpec.expression` when it has one."""
     if not filter or not filter.values:
         return None
     joined = ", ".join("'" + v.replace("'", "''") + "'" for v in filter.values)
-    expression = (expressions or {}).get(filter.column, f"raw.{filter.column}")
+    spec = next((f for f in filters if f.column == filter.column), None)
+    expression = spec.expression if spec and spec.expression else f"raw.{filter.column}"
     return f"{expression} IN ({joined})"
 
 
-def where_sql(filter: ImportFilter | None, expressions: Mapping[str, str] | None = None) -> str:
-    """`filter_predicate` as a WHERE clause, or "" without a filter."""
-    predicate = filter_predicate(filter, expressions)
+def where_sql(predicate: str | None) -> str:
+    """A `filter_predicate` as a WHERE clause, or "" without one."""
     return f"WHERE {predicate}" if predicate else ""

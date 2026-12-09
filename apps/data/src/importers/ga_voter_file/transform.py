@@ -8,13 +8,8 @@ birth year is the only age signal (`year_of_birth`). History joins on the
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
 from src.importers.history import VOTING_HISTORY_TYPE, one_vote_per_election_sql
 from src.importers.sql import case_from_map, county_local_sql, where_sql
-
-if TYPE_CHECKING:
-    from src.importers.base import ImportFilter
 
 # County name as the state spells it (uppercase, no spaces) → (display, FIPS).
 GA_COUNTIES: dict[str, tuple[str, str]] = {
@@ -267,10 +262,6 @@ GA_VOTING_METHODS: dict[str, str] = {
     "IN ELECTRONICALLY": "absentee",
 }
 
-# Filter columns whose raw text isn't compared as-is: a ZIP may be ZIP+4, so
-# it's matched on its first five digits.
-FILTER_EXPRESSIONS: dict[str, str] = {"residence_zipcode": "left(raw.residence_zipcode, 5)"}
-
 
 def _timestamp_date_sql(col: str) -> str:
     """SOS timestamps look like `2022-08-22 00:00:00.000`; keep YYYY-MM-DD."""
@@ -283,7 +274,7 @@ def _normalized_label_sql(label: str) -> str:
     return f"replace(trim(regexp_replace(upper(replace({label}, '-', ' ')), '\\s+', ' ', 'g')), 'RUN OFF', 'RUNOFF')"
 
 
-def ga_votes_query(registration_table: str, history_table: str, filter: ImportFilter | None = None) -> str:
+def ga_votes_query(registration_table: str, history_table: str, predicate: str | None = None) -> str:
     """SQL reducing raw history to one counted vote per voter per election,
     restricted to the voters the filter keeps. Joined on registration number
     alone, since a history row's county is wherever the voter lived then."""
@@ -310,7 +301,7 @@ def ga_votes_query(registration_table: str, history_table: str, filter: ImportFi
             WHERE h.voter_registration_number IN (
                 SELECT raw.voter_registration_number
                 FROM {registration_table} AS raw
-                {where_sql(filter, FILTER_EXPRESSIONS)}
+                {where_sql(predicate)}
             )
         )
     )
@@ -318,7 +309,7 @@ def ga_votes_query(registration_table: str, history_table: str, filter: ImportFi
     return one_vote_per_election_sql(votes)
 
 
-def ga_last_party_query(registration_table: str, history_table: str, filter: ImportFilter | None = None) -> str:
+def ga_last_party_query(registration_table: str, history_table: str, predicate: str | None = None) -> str:
     """SQL giving each voter's newest party ballot in history: its date and
     party. Only primary ballots carry a party."""
     return f"""
@@ -336,7 +327,7 @@ FROM (
       AND h.voter_registration_number IN (
           SELECT raw.voter_registration_number
           FROM {registration_table} AS raw
-          {where_sql(filter, FILTER_EXPRESSIONS)}
+          {where_sql(predicate)}
       )
     GROUP BY 1
 )
@@ -347,7 +338,7 @@ def ga_transformation_query(
     registration_table: str,
     history_table: str,
     party_table: str,
-    filter: ImportFilter | None = None,
+    predicate: str | None = None,
 ) -> str:
     """SQL mapping the raw voter list, joined to the grouped history and each
     voter's newest party ballot (`ga_last_party_query`), to the Person schema."""
@@ -410,5 +401,5 @@ SELECT
 FROM {registration_table} AS raw
 LEFT JOIN {history_table} AS history ON history.voter_id = raw.voter_registration_number
 LEFT JOIN {party_table} AS party ON party.voter_id = raw.voter_registration_number
-{where_sql(filter, FILTER_EXPRESSIONS)}
+{where_sql(predicate)}
 """

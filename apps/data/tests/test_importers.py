@@ -60,7 +60,8 @@ def _filter_columns(importer_cls) -> set[str]:
 
 def _filter_expression(importer_cls, column: str) -> str:
     """How a filter column reads off the raw table, aliased `raw`."""
-    return importer_cls.FILTER_EXPRESSIONS.get(column, f"raw.{column}")
+    spec = next(f for f in importer_cls.FILTERS if f.column == column)
+    return spec.expression or f"raw.{column}"
 
 
 def _load(importer_cls, sample: dict[str, Path], conn, filter: ImportFilter | None = None) -> _Progress:
@@ -150,6 +151,12 @@ def test_spec_keys_are_unique_and_a_source_is_required(importer_cls) -> None:
     assert any(s.required for s in spec.sources)
     columns = [f.column for f in spec.filters]
     assert len(columns) == len(set(columns))
+
+
+@importers
+def test_every_filter_names_a_manifest_field(importer_cls) -> None:
+    fields = {fd.identifier for section in importer_cls().manifest().fields for fd in section}
+    assert {f.field for f in importer_cls.FILTERS} <= fields
 
 
 @importers
