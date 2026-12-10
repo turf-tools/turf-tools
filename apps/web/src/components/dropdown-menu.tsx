@@ -2,10 +2,27 @@ import { Icon } from "~/components/icon";
 import * as React from "react";
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 
+import { openedWithPointer } from "~/lib/popup-focus";
 import { cn } from "~/lib/utils";
 
-function DropdownMenu({ ...props }: MenuPrimitive.Root.Props) {
-  return <MenuPrimitive.Root data-slot="dropdown-menu" {...props} />;
+// Whether the open menu was opened with a pointer, for its content's
+// `finalFocus`: a menu reports how it opened only through `onOpenChange`.
+const OpenedWithPointerContext = React.createContext<React.RefObject<boolean> | null>(null);
+
+function DropdownMenu({ onOpenChange, ...props }: MenuPrimitive.Root.Props) {
+  const openedWithPointerRef = React.useRef(false);
+  return (
+    <OpenedWithPointerContext value={openedWithPointerRef}>
+      <MenuPrimitive.Root
+        data-slot="dropdown-menu"
+        onOpenChange={(open, eventDetails) => {
+          if (open) openedWithPointerRef.current = openedWithPointer(eventDetails.event);
+          onOpenChange?.(open, eventDetails);
+        }}
+        {...props}
+      />
+    </OpenedWithPointerContext>
+  );
 }
 
 function DropdownMenuPortal({ ...props }: MenuPrimitive.Portal.Props) {
@@ -16,23 +33,21 @@ function DropdownMenuTrigger({ ...props }: MenuPrimitive.Trigger.Props) {
   return <MenuPrimitive.Trigger data-slot="dropdown-menu-trigger" {...props} />;
 }
 
-// Default: refocus the trigger only on keyboard close (preserves
-// Tab order for keyboard users). Mouse/touch/pen closes skip the
-// refocus, which avoids a visible focus ring landing on the trigger
-// after click-outside or item-click. Callsites can override by
-// passing their own `finalFocus`.
-const FINAL_FOCUS_KEYBOARD_ONLY = (closeType: string): boolean => closeType === "keyboard";
-
 function DropdownMenuContent({
   align = "start",
   alignOffset = 0,
   side = "bottom",
   sideOffset = 4,
   className,
-  finalFocus = FINAL_FOCUS_KEYBOARD_ONLY,
+  finalFocus,
   ...props
 }: MenuPrimitive.Popup.Props &
   Pick<MenuPrimitive.Positioner.Props, "align" | "alignOffset" | "side" | "sideOffset">) {
+  // On close, focus returns to the trigger unless the menu was opened with a
+  // pointer, as popovers and dialogs (`useReturnFocus`). Callsites can pass
+  // their own `finalFocus`.
+  const openedWithPointerRef = React.useContext(OpenedWithPointerContext);
+  const returnFocus = () => !openedWithPointerRef?.current;
   return (
     <MenuPrimitive.Portal>
       <MenuPrimitive.Positioner
@@ -48,7 +63,7 @@ function DropdownMenuContent({
             "z-50 max-h-(--available-height) w-(--anchor-width) min-w-32 overflow-x-hidden overflow-y-auto rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none",
             className,
           )}
-          finalFocus={finalFocus}
+          finalFocus={finalFocus ?? returnFocus}
           {...props}
         />
       </MenuPrimitive.Positioner>

@@ -1,6 +1,7 @@
 import { Icon } from "~/components/icon";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { useReturnFocus } from "~/lib/popup-focus";
 import { cn } from "~/lib/utils";
 
 // Soft-blocks click-outside dismiss once someone has interacted with a dialog
@@ -36,14 +37,6 @@ function DialogTrigger({ ...props }: DialogPrimitive.Trigger.Props) {
   return <DialogPrimitive.Trigger {...props} />;
 }
 
-// Never refocus the trigger on close. base-ui's `finalFocus` only
-// knows the close-interaction type, not how the dialog was opened — so
-// a mouse-opened, keyboard-closed flow (Enter on Done) would otherwise
-// leave a visible :focus-visible ring on the trigger. Trade-off: pure
-// Tab-only users lose return-to-trigger after dialog close, which is
-// rare in this app vs the visual cost of stray rings.
-const FINAL_FOCUS_NONE = (): boolean => false;
-
 function DialogContent({ className, children, ...props }: DialogPrimitive.Popup.Props) {
   const ctx = useContext(DialogProtectContext);
   const popupRef = useRef<HTMLDivElement | null>(null);
@@ -52,6 +45,16 @@ function DialogContent({ className, children, ...props }: DialogPrimitive.Popup.
   const protectIfForm = () => {
     if (popupRef.current?.querySelector("form")) ctx?.setProtected(true);
   };
+  // Focus an enabled input if present so the user can start typing;
+  // otherwise focus the popup itself (outline-none so no ring). On close,
+  // focus returns to the trigger unless the dialog was opened with a
+  // pointer (`useReturnFocus`).
+  const returnFocus = useReturnFocus(
+    () =>
+      popupRef.current?.querySelector<HTMLElement>(
+        "input:not(:disabled), textarea:not(:disabled)",
+      ) ?? popupRef.current,
+  );
 
   return (
     <DialogPrimitive.Portal>
@@ -65,17 +68,11 @@ function DialogContent({ className, children, ...props }: DialogPrimitive.Popup.
       <DialogPrimitive.Popup
         ref={popupRef}
         tabIndex={-1}
-        // Focus an enabled input if present so the user can start typing;
-        // otherwise focus the popup itself (outline-none so no ring).
         // The Enter handler below makes the keyless popup still
         // dismissable without auto-focusing a button — keyboard-opened
         // dialogs would otherwise show a :focus-visible ring on Cancel.
-        initialFocus={() =>
-          popupRef.current?.querySelector<HTMLElement>(
-            "input:not(:disabled), textarea:not(:disabled)",
-          ) ?? popupRef.current
-        }
-        finalFocus={FINAL_FOCUS_NONE}
+        initialFocus={returnFocus.initialFocus}
+        finalFocus={returnFocus.finalFocus}
         onPointerDownCapture={protectIfForm}
         onKeyDownCapture={protectIfForm}
         // Default Enter clicks the first DialogClose (Cancel/Ok), so
