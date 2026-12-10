@@ -1,6 +1,6 @@
 import { Icon } from "~/components/icon";
 import { useQuery } from "@tanstack/react-query";
-import { Fragment, type ReactNode, useEffect, useMemo, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Button } from "~/components/button";
 import {
   DropdownMenu,
@@ -13,6 +13,7 @@ import { Calendar } from "~/components/calendar";
 import { Input } from "~/components/input";
 import { NumberInput } from "~/components/number-input";
 import { Popover, PopoverContent, PopoverTrigger } from "~/components/popover";
+import { CHIP_ICON_SLOT, CHIP_LABEL, ChipIcon, chipClass } from "~/components/chip";
 import { Toggle } from "~/components/toggle";
 import {
   type AddressFilter,
@@ -279,13 +280,17 @@ function EnumFilterEditor({
   // Render selected values even when the option set no longer carries them
   // (custom-field re-derives and manifest drift across versions both retire
   // values) — a stale selection stays visible and untogglable-away instead of
-  // silently constraining the query. Once untoggled, it disappears for good.
+  // silently constraining the query. Once untoggled, a short list drops it for
+  // good; a long list's row keeps it until it's removed.
   const options: Array<{ value: string; label?: string }> = [
     ...def.values,
-    ...filter.values
+    ...[...new Set([...filter.values, ...(filter.shown ?? [])])]
       .filter((v) => !def.values.some((o) => o.value === v))
       .map((v) => ({ value: v })),
   ];
+  if (options.length > MAX_ENUM_TOGGLES) {
+    return <EnumPicker filter={filter} options={options} onChange={onChange} />;
+  }
   return (
     <div className="flex flex-wrap gap-1.5">
       {options.map((v) => (
@@ -300,6 +305,186 @@ function EnumFilterEditor({
           {v.label ?? v.value}
         </Toggle>
       ))}
+    </div>
+  );
+}
+
+// Past this many choices, an enum filter shows only the values in play as
+// toggles, with Search to find and add another.
+const MAX_ENUM_TOGGLES = 10;
+
+function EnumPicker({
+  filter,
+  options,
+  onChange,
+}: {
+  filter: EnumFilter;
+  options: ReadonlyArray<{ value: string; label?: string }>;
+  onChange: (next: Filter) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  // The highlighted match, moved by the arrow keys and the mouse alike; the
+  // search box keeps focus and announces it (`aria-activedescendant`).
+  const [active, setActive] = useState(0);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const listId = useId();
+  const { values } = filter;
+  // The row, in the order its chips were added: saved on the filter, so it
+  // survives reloads; a filter saved without one shows its selected values.
+  const row = [...(filter.shown ?? []), ...values.filter((v) => !(filter.shown ?? []).includes(v))];
+  const labels = new Map(options.map((o) => [o.value, o.label ?? o.value]));
+  const needle = query.trim().toLowerCase();
+  const matches = options.filter(
+    (o) => !values.includes(o.value) && (o.label ?? o.value).toLowerCase().includes(needle),
+  );
+  const highlighted = Math.min(active, Math.max(matches.length - 1, 0));
+  const set = (nextRow: string[], nextValues: string[]) =>
+    onChange({ ...filter, shown: nextRow, values: nextValues });
+  const toggle = (value: string) =>
+    set(row, values.includes(value) ? values.filter((v) => v !== value) : [...values, value]);
+  const add = (value: string) => {
+    set(
+      row.includes(value) ? row : [...row, value],
+      values.includes(value) ? [...values] : [...values, value],
+    );
+    setOpen(false);
+    setQuery("");
+  };
+  const remove = (value: string) =>
+    set(
+      row.filter((v) => v !== value),
+      values.filter((v) => v !== value),
+    );
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {row.map((value) => {
+        const label = labels.get(value) ?? value;
+        const on = values.includes(value);
+        // The label toggles the value and the × takes the chip off the row.
+        // Pressing shifts the chip, as a Toggle does; Search doesn't, so its
+        // menu stays put.
+        return (
+          <div key={value} className={cn(chipClass(on), "active:translate-y-px")}>
+            <button
+              type="button"
+              data-chip-label=""
+              aria-pressed={on}
+              onClick={() => toggle(value)}
+              className={cn("h-full outline-none", CHIP_LABEL)}
+            >
+              {label}
+            </button>
+            <button
+              type="button"
+              aria-label={`Remove ${label}`}
+              onClick={() => remove(value)}
+              className={cn(
+                CHIP_ICON_SLOT,
+                "opacity-50 outline-none hover:opacity-100",
+                "focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring/50",
+                // A 3px target around the icon, past the slot without moving it.
+                "relative after:absolute after:-inset-px after:content-['']",
+              )}
+            >
+              <ChipIcon name="x" />
+            </button>
+          </div>
+        );
+      })}
+      <Popover
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next);
+          setActive(0);
+          if (!next) setQuery("");
+        }}
+      >
+        <PopoverTrigger className={chipClass()}>
+          <span className={CHIP_LABEL}>Search</span>
+          <span className={CHIP_ICON_SLOT}>
+            <ChipIcon name="search" />
+          </span>
+        </PopoverTrigger>
+        <PopoverContent
+          align="start"
+          initialFocus={searchRef}
+          className={cn(
+            "w-56 gap-1 p-1 text-[0.8rem]",
+            // `!`: the popover's own animate-in/out classes otherwise win.
+            "data-open:animate-none! data-closed:animate-none!",
+          )}
+        >
+          <Input
+            ref={searchRef}
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setActive(0);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                e.preventDefault();
+                if (matches.length === 0) return;
+                const step = e.key === "ArrowDown" ? 1 : -1;
+                const next = (highlighted + step + matches.length) % matches.length;
+                setActive(next);
+                itemRefs.current[next]?.scrollIntoView({ block: "nearest" });
+              } else if (e.key === "Enter" && matches[highlighted]) {
+                // Enter that confirms an IME composition isn't a pick.
+                if (e.nativeEvent.isComposing) return;
+                e.preventDefault();
+                add(matches[highlighted].value);
+              }
+            }}
+            role="combobox"
+            aria-expanded={open}
+            aria-controls={listId}
+            aria-autocomplete="list"
+            aria-activedescendant={matches.length > 0 ? `${listId}-${highlighted}` : undefined}
+            placeholder="Search"
+            className="h-7 px-2 text-[0.8rem]"
+          />
+          {/* Nine rows exactly (h-7 each): shorter lists never get this picker. */}
+          <div
+            id={listId}
+            role="listbox"
+            className="flex max-h-[calc(9*1.75rem)] flex-col overflow-y-auto"
+          >
+            {matches.length === 0 ? (
+              <p className="px-1.5 py-1 text-muted-foreground">No matches</p>
+            ) : (
+              matches.map((o, i) => (
+                <button
+                  key={o.value}
+                  ref={(el) => {
+                    itemRefs.current[i] = el;
+                  }}
+                  id={`${listId}-${i}`}
+                  type="button"
+                  role="option"
+                  aria-selected={i === highlighted}
+                  tabIndex={-1}
+                  // Keep focus in the search box.
+                  onMouseDown={(e) => e.preventDefault()}
+                  // Movement, not entry: a row scrolling under a resting
+                  // pointer doesn't take the highlight from the keyboard.
+                  onMouseMove={() => setActive(i)}
+                  onClick={() => add(o.value)}
+                  className={cn(
+                    "flex h-7 w-full shrink-0 items-center rounded-md px-1.5",
+                    "text-left text-[0.8rem] outline-hidden",
+                    i === highlighted && "bg-accent text-accent-foreground",
+                  )}
+                >
+                  {o.label ?? o.value}
+                </button>
+              ))
+            )}
+          </div>
+        </PopoverContent>
+      </Popover>
     </div>
   );
 }
