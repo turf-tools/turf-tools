@@ -1,5 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
-import type { Filter } from "~/lib/filters";
+import { type Filter, queryFilter } from "~/lib/filters";
 import { client } from "~/rpc/client";
 
 // Flat conditions: each chip is one leaf AND'd onto the everyone-
@@ -10,7 +10,7 @@ export function conditionsToCriteria(conditions: Condition[]) {
   return {
     steps: conditions.map(({ filter, negated }) => ({
       verb: negated ? "remove" : "narrow",
-      filter,
+      filter: queryFilter(filter),
     })),
   };
 }

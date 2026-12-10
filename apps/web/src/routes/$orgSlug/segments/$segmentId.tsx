@@ -15,6 +15,7 @@ import {
   type FilterDef,
   filterKey,
   isActiveStep,
+  queryFilter,
   type Criteria,
   type Step,
   type Verb,
@@ -93,7 +94,9 @@ function SegmentEditor() {
   // doesn't trigger a refetch. Segment-ref resolution happens on the
   // data server, so authored criteria flows straight through.
   const authoredCriteria = useMemo<Criteria>(
-    () => ({ steps: steps.filter(isActiveStep) }),
+    () => ({
+      steps: steps.filter(isActiveStep).map((s) => ({ ...s, filter: queryFilter(s.filter) })),
+    }),
     [steps],
   );
 

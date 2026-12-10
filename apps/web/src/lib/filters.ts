@@ -11,6 +11,9 @@ export type EnumFilter = {
   kind: "enum";
   key: string;
   values: string[];
+  // The editor's row of chips for a long list, on or off; `values` are the
+  // ones on. Absent, the row is `values`. Queries ignore it (`queryFilter`).
+  shown?: string[];
 };
 
 export type AgeRangeFilter = {
@@ -319,6 +322,14 @@ export function isActiveFilter(f: Filter): boolean {
   if (f.kind === "voting-history-detail") return f.elections.length > 0;
   // voting-history-count: active when window and count are non-degenerate.
   return f.windowYears > 0 && f.count >= 0;
+}
+
+// A filter as queries read it, without editor-only state (an enum's row), so
+// changing that state leaves query keys alone and re-runs nothing.
+export function queryFilter(filter: Filter): Filter {
+  if (filter.kind !== "enum" || filter.shown === undefined) return filter;
+  const { shown: _shown, ...rest } = filter;
+  return rest;
 }
 
 export function isActiveStep(s: Step): boolean {
