@@ -11,10 +11,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+import duckdb
 from src.dsl.elections import ELECTIONS_TABLE, Election
 
 if TYPE_CHECKING:
-    import duckdb
     from src.importers.base import Manifest
 
 
@@ -31,7 +31,54 @@ def compute_derived_metadata(conn: duckdb.DuckDBPyConnection, geocoded_fqn: str,
     bounds = _read_bounds(conn, geocoded_fqn)
     if bounds is not None:
         derived["bounds"] = bounds
+    geocoding = _read_geocoding(conn, geocoded_fqn)
+    if geocoding is not None:
+        derived["geocoding"] = geocoding
     return derived
+
+
+def _read_geocoding(conn: duckdb.DuckDBPyConnection, geocoded_fqn: str) -> dict[str, Any] | None:
+    """Match-rate summary + per-reason unmatched counts from the version's
+    retained geocoding tables. None when `geocoding_summary` isn't there yet
+    (unit fixtures that only build `persons_geocoded`)."""
+    # `geocoded_fqn` is usually `ducklake.<schema>.persons_geocoded`; bare
+    # `persons_geocoded` (unit fixtures) shares the connection's default schema.
+    if "." in geocoded_fqn:
+        summary_fqn = f"{geocoded_fqn.rsplit('.', 1)[0]}.geocoding_summary"
+        failures_fqn = f"{geocoded_fqn.rsplit('.', 1)[0]}.geocode_failures"
+    else:
+        summary_fqn = "geocoding_summary"
+        failures_fqn = "geocode_failures"
+    try:
+        row = conn.execute(
+            f"""
+            SELECT total_persons, matched, unmatched, match_pct
+            FROM {summary_fqn}
+            """
+        ).fetchone()
+    except duckdb.CatalogException:
+        return None
+    if row is None:
+        return None
+    total_persons, matched, unmatched, match_pct = row
+    try:
+        reason_rows = conn.execute(
+            f"""
+            SELECT reason, count(*) AS n
+            FROM {failures_fqn}
+            GROUP BY reason
+            ORDER BY n DESC, reason
+            """
+        ).fetchall()
+    except duckdb.CatalogException:
+        reason_rows = []
+    return {
+        "totalPersons": int(total_persons),
+        "matched": int(matched),
+        "unmatched": int(unmatched),
+        "matchPct": float(match_pct) if match_pct is not None else 0.0,
+        "byReason": [{"reason": reason, "count": int(n)} for reason, n in reason_rows],
+    }
 
 
 def _read_bounds(conn: duckdb.DuckDBPyConnection, geocoded_fqn: str) -> list[float] | None:
