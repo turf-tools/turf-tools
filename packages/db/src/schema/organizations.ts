@@ -7,7 +7,7 @@ import { datasetVersions } from "./datasets";
 // app's static routes (apps/web/src/routes) plus `t`, which every printed turf
 // QR encodes as `/t/<code>`. Static routes match before `$orgSlug`, so an org
 // with one of these slugs would be unreachable. Extend when adding a route.
-export const RESERVED_ORG_SLUGS = ["api", "auth", "login", "t"] as const;
+export const RESERVED_ORG_SLUGS = ["api", "auth", "login", "t", "checkout"] as const;
 
 export const organizations = app.table(
   "organizations",

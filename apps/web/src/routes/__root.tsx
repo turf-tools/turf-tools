@@ -60,7 +60,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     const isPublic =
       location.pathname === "/login" ||
       location.pathname.startsWith("/auth/email/") ||
-      location.pathname.startsWith("/t/");
+      location.pathname.startsWith("/t/") ||
+      location.pathname.startsWith("/checkout/");
     const session = await getSession();
     if (!session && !isPublic) throw redirect({ to: "/login" });
     return { session };
@@ -72,7 +73,9 @@ function RootComponent() {
   const { queryClient, session } = Route.useRouteContext();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { orgSlug } = useParams({ strict: false }) as { orgSlug?: string };
-  const chromeless = pathname === "/login" || !orgSlug;
+  // Checkout boards are public canvasser surfaces — chromeless even when
+  // a lead happens to be signed in to the same org.
+  const chromeless = pathname === "/login" || pathname.startsWith("/checkout/") || !orgSlug;
   const currentOrg = orgSlug && session ? (session.orgsBySlug[orgSlug] ?? null) : null;
   const role = currentOrg?.role ?? null;
   const orgs = session ? Object.values(session.orgsBySlug) : [];

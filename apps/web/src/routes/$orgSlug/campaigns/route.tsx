@@ -32,6 +32,7 @@ import { EditorPage } from "~/components/editor-page";
 import { Input } from "~/components/input";
 import { NoActiveDataset } from "~/components/no-active-dataset";
 import { Rail, useShowArchived } from "~/components/rail";
+import { Switch } from "~/components/switch";
 import {
   campaignKeyCountsQuery,
   campaignPointsQuery,
@@ -260,6 +261,37 @@ function CampaignsLayout() {
       }),
   });
 
+  const canWriteCampaigns = hasPermission(role, "campaigns.write");
+  const setSelfCheckout = useMutation({
+    mutationFn: (input: { campaignId: string; enabled: boolean }) =>
+      client.campaigns.setSelfCheckout(input),
+    onMutate: async (input) => {
+      await queryClient.cancelQueries({ queryKey: ["campaigns"] });
+      const previous = queryClient.getQueryData<typeof campaigns>(["campaigns"]);
+      queryClient.setQueryData<typeof campaigns>(
+        ["campaigns"],
+        (old) =>
+          old?.map((c) =>
+            c.campaignId === input.campaignId ? { ...c, selfCheckoutEnabled: input.enabled } : c,
+          ) ?? old,
+      );
+      queryClient.setQueryData<Awaited<ReturnType<typeof client.campaigns.getById>>>(
+        ["campaign", input.campaignId],
+        (old) => (old ? { ...old, selfCheckoutEnabled: input.enabled } : old),
+      );
+      return { previous };
+    },
+    onError: (_err, input, ctx) => {
+      if (ctx?.previous) queryClient.setQueryData(["campaigns"], ctx.previous);
+      void queryClient.invalidateQueries({ queryKey: ["campaign", input.campaignId] });
+      notify.error("Couldn't update self-checkout");
+    },
+    onSettled: (_data, _err, input) => {
+      void queryClient.invalidateQueries({ queryKey: ["campaigns"] });
+      void queryClient.invalidateQueries({ queryKey: ["campaign", input.campaignId] });
+    },
+  });
+
   const setCampaignArchived = useMutation({
     mutationFn: (input: { campaignId: string; archived: boolean }) =>
       input.archived
@@ -350,7 +382,12 @@ function CampaignsLayout() {
   // Pending patch + draft count snapshotted at Save-click time, used by
   // the zone-change confirm dialog. Non-null state == confirm is open.
   const [pendingZoneChange, setPendingZoneChange] = useState<{
-    patch: { segmentId: string; zoneGroupId: string | null; scriptId: string };
+    patch: {
+      segmentId: string;
+      zoneGroupId: string | null;
+      scriptId: string;
+      selfCheckoutEnabled: boolean | null;
+    };
     draftCount: number;
   } | null>(null);
   // Archiving is the terminal act for a campaign (no warning dialog) —
@@ -444,18 +481,19 @@ function CampaignsLayout() {
     },
   });
 
+  type ConfigurePatch = {
+    segmentId: string;
+    zoneGroupId: string | null;
+    scriptId: string;
+    // Null when the toggle isn't shown (no write permission / archived).
+    selfCheckoutEnabled: boolean | null;
+  };
+
   // Actual save path — clears drafts when the zone group changed, then
   // warms caches against the new bindings before firing the optimistic
   // detail update. Called directly when no drafts are at risk, or via
   // the confirm dialog when there are.
-  const commitConfigure = async (
-    patch: {
-      segmentId: string;
-      zoneGroupId: string | null;
-      scriptId: string;
-    },
-    opts: { clearDrafts: boolean },
-  ) => {
+  const commitConfigure = async (patch: ConfigurePatch, opts: { clearDrafts: boolean }) => {
     if (!activeCampaignId) return;
     setConfigSaving(true);
     try {
@@ -468,16 +506,36 @@ function CampaignsLayout() {
         queryClient.removeQueries({ queryKey: ["turf-drafts", activeCampaignId] });
         void queryClient.invalidateQueries({ queryKey: ["turf-stats", activeCampaignId] });
       }
-      // Fire-and-forget the cache-warming prefetch — awaiting it pushes
-      // the total dialog-locked time past the spinner threshold (~100ms)
-      // for no UX benefit, since the optimistic campaign update below is
-      // what actually drives the view's rebind.
-      void prefetchCampaignViewData({
-        campaignId: activeCampaignId,
-        segmentId: patch.segmentId,
-        zoneGroupId: patch.zoneGroupId,
-      });
-      updateCampaignMutation.mutate({ campaignId: activeCampaignId, ...patch });
+      const bindingsChanged =
+        patch.segmentId !== (campaign?.segmentId ?? null) ||
+        patch.zoneGroupId !== (campaign?.zoneGroupId ?? null) ||
+        patch.scriptId !== (campaign?.scriptId ?? null);
+      if (bindingsChanged) {
+        // Fire-and-forget the cache-warming prefetch — awaiting it pushes
+        // the total dialog-locked time past the spinner threshold (~100ms)
+        // for no UX benefit, since the optimistic campaign update below is
+        // what actually drives the view's rebind.
+        void prefetchCampaignViewData({
+          campaignId: activeCampaignId,
+          segmentId: patch.segmentId,
+          zoneGroupId: patch.zoneGroupId,
+        });
+        updateCampaignMutation.mutate({
+          campaignId: activeCampaignId,
+          segmentId: patch.segmentId,
+          zoneGroupId: patch.zoneGroupId,
+          scriptId: patch.scriptId,
+        });
+      }
+      if (
+        patch.selfCheckoutEnabled !== null &&
+        patch.selfCheckoutEnabled !== (activeCampaign?.selfCheckoutEnabled ?? false)
+      ) {
+        setSelfCheckout.mutate({
+          campaignId: activeCampaignId,
+          enabled: patch.selfCheckoutEnabled,
+        });
+      }
       setConfigOpen(false);
       setPendingZoneChange(null);
     } finally {
@@ -485,11 +543,7 @@ function CampaignsLayout() {
     }
   };
 
-  const saveConfigure = async (patch: {
-    segmentId: string;
-    zoneGroupId: string | null;
-    scriptId: string;
-  }) => {
+  const saveConfigure = async (patch: ConfigurePatch) => {
     if (!activeCampaignId) return;
     const zoneGroupChanged = patch.zoneGroupId !== (campaign?.zoneGroupId ?? null);
     if (!zoneGroupChanged) {
@@ -661,6 +715,16 @@ function CampaignsLayout() {
         currentSegmentId={campaign?.segmentId ?? null}
         currentZoneGroupId={campaign?.zoneGroupId ?? null}
         currentScriptId={campaign?.scriptId ?? null}
+        currentSelfCheckoutEnabled={
+          activeCampaign && !activeCampaign.isArchived && canWriteCampaigns
+            ? activeCampaign.selfCheckoutEnabled
+            : null
+        }
+        selfCheckoutLink={
+          activeCampaign
+            ? `${window.location.origin}/checkout/${orgSlug}/${activeCampaign.campaignId}`
+            : null
+        }
         segmentOptions={segmentOptions(campaign?.segmentId)}
         zoneGroupOptions={zoneGroupOptions(campaign?.zoneGroupId)}
         scriptOptions={scriptOptions(campaign?.scriptId)}
@@ -1013,6 +1077,8 @@ function ConfigureDialog({
   currentSegmentId,
   currentZoneGroupId,
   currentScriptId,
+  currentSelfCheckoutEnabled,
+  selfCheckoutLink,
   segmentOptions,
   zoneGroupOptions,
   scriptOptions,
@@ -1024,28 +1090,41 @@ function ConfigureDialog({
   currentSegmentId: string | null;
   currentZoneGroupId: string | null;
   currentScriptId: string | null;
+  // Null hides the toggle (no write permission / archived).
+  currentSelfCheckoutEnabled: boolean | null;
+  selfCheckoutLink: string | null;
   segmentOptions: ReadonlyArray<SelectOption>;
   zoneGroupOptions: ReadonlyArray<SelectOption>;
   scriptOptions: ReadonlyArray<SelectOption>;
   pending: boolean;
-  onSubmit: (patch: { segmentId: string; zoneGroupId: string | null; scriptId: string }) => void;
+  onSubmit: (patch: {
+    segmentId: string;
+    zoneGroupId: string | null;
+    scriptId: string;
+    selfCheckoutEnabled: boolean | null;
+  }) => void;
 }) {
   const [segmentId, setSegmentId] = useState(currentSegmentId);
   const [zoneGroupId, setZoneGroupId] = useState(currentZoneGroupId);
   const [scriptId, setScriptId] = useState(currentScriptId);
+  const [selfCheckoutEnabled, setSelfCheckoutEnabled] = useState(
+    currentSelfCheckoutEnabled ?? false,
+  );
 
   useEffect(() => {
     if (open) {
       setSegmentId(currentSegmentId);
       setZoneGroupId(currentZoneGroupId);
       setScriptId(currentScriptId);
+      setSelfCheckoutEnabled(currentSelfCheckoutEnabled ?? false);
     }
-  }, [open, currentSegmentId, currentZoneGroupId, currentScriptId]);
+  }, [open, currentSegmentId, currentZoneGroupId, currentScriptId, currentSelfCheckoutEnabled]);
 
   const dirty =
     segmentId !== currentSegmentId ||
     zoneGroupId !== currentZoneGroupId ||
-    scriptId !== currentScriptId;
+    scriptId !== currentScriptId ||
+    (currentSelfCheckoutEnabled !== null && selfCheckoutEnabled !== currentSelfCheckoutEnabled);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -1065,7 +1144,12 @@ function ConfigureDialog({
             // Segment and script have no "none" option — null only means
             // the fields seeded before the campaign loaded.
             if (segmentId === null || scriptId === null) return;
-            onSubmit({ segmentId, zoneGroupId, scriptId });
+            onSubmit({
+              segmentId,
+              zoneGroupId,
+              scriptId,
+              selfCheckoutEnabled: currentSelfCheckoutEnabled === null ? null : selfCheckoutEnabled,
+            });
           }}
           className="mt-2 flex flex-col gap-3"
         >
@@ -1091,6 +1175,37 @@ function ConfigureDialog({
             options={scriptOptions}
             onChange={setScriptId}
           />
+          {currentSelfCheckoutEnabled !== null ? (
+            <div className="flex flex-col gap-1.5">
+              <label className="text-sm text-muted-foreground">Self-checkout</label>
+              <div className="flex items-center gap-2">
+                <Switch
+                  checked={selfCheckoutEnabled}
+                  disabled={pending}
+                  onCheckedChange={setSelfCheckoutEnabled}
+                />
+                <span className="text-sm">
+                  {selfCheckoutEnabled ? "Public board is on" : "Public board is off"}
+                </span>
+                {selfCheckoutEnabled && selfCheckoutLink ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="ml-auto"
+                    onClick={() => {
+                      void navigator.clipboard.writeText(selfCheckoutLink).then(
+                        () => notify.success("Self-checkout link copied"),
+                        () => notify.error("Couldn't copy link"),
+                      );
+                    }}
+                  >
+                    <Icon name="copy" />
+                    Copy link
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
           <div className="mt-2 flex justify-end gap-2">
             <DialogClose render={<Button variant="outline" type="button" />}>Cancel</DialogClose>
             <Button type="submit" disabled={!dirty || pending} loading={pending}>
