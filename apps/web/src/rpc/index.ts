@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { memberPub, nativePub } from "./context";
+import * as checkoutBoard from "./checkout/board";
 import * as campaigns from "./web/campaigns";
 import * as datasets from "./web/datasets";
 import * as importers from "./web/importers";
@@ -32,6 +33,7 @@ export const webRouter = {
     getById: campaigns.getById,
     create: campaigns.create,
     rename: campaigns.rename,
+    setSelfCheckout: campaigns.setSelfCheckout,
     update: campaigns.update,
     clone: campaigns.clone,
     archive: campaigns.archive,
@@ -214,5 +216,15 @@ export const nativeRouter = {
   },
 };
 
+export const checkoutRouter = {
+  meta: checkoutBoard.meta,
+  listTurfs: checkoutBoard.listTurfs,
+  listWalks: checkoutBoard.listWalks,
+  progress: checkoutBoard.progress,
+  turfMapData: checkoutBoard.turfMapData,
+  zoneMapData: checkoutBoard.zoneMapData,
+};
+
 export type WebRouter = typeof webRouter;
 export type NativeRouter = typeof nativeRouter;
+export type CheckoutRouter = typeof checkoutRouter;

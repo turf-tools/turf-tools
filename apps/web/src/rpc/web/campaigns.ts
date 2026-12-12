@@ -17,6 +17,7 @@ const campaignSelect = {
   zoneGroupId: campaigns.zoneGroupId,
   scriptId: campaigns.scriptId,
   createdAt: campaigns.createdAt,
+  selfCheckoutEnabled: campaigns.selfCheckoutEnabled,
   isArchived: sql<boolean>`(${campaigns.archivedAt} IS NOT NULL)`,
 };
 
@@ -107,6 +108,25 @@ export const rename = mut
       .update(campaigns)
       .set({ name: input.name })
       .where(eq(campaigns.campaignId, input.campaignId));
+    return { ok: true as const };
+  });
+
+// Flip the public self-checkout board for this campaign. Off by default;
+// when on, `/checkout/<orgSlug>/<campaignId>` serves the live turf list.
+export const setSelfCheckout = mut
+  .input(z.object({ campaignId: z.string().uuid(), enabled: z.boolean() }))
+  .handler(async ({ context, input }) => {
+    const updated = await context.db
+      .update(campaigns)
+      .set({ selfCheckoutEnabled: input.enabled })
+      .where(
+        and(
+          eq(campaigns.campaignId, input.campaignId),
+          eq(campaigns.organizationId, context.organizationId),
+        ),
+      )
+      .returning({ campaignId: campaigns.campaignId });
+    if (updated.length === 0) throw new ORPCError("NOT_FOUND", { message: "Campaign not found" });
     return { ok: true as const };
   });
 

@@ -1,4 +1,4 @@
-import { text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { app } from "./app";
 import { datasets } from "./datasets";
 import { organizations } from "./organizations";
@@ -37,4 +37,7 @@ export const campaigns = app.table("campaigns", {
   // their turfs drop out of the turfs view, but nothing is deleted and
   // turf codes keep working. Unarchive restores everything.
   archivedAt: timestamp({ withTimezone: true }),
+  // When true, `/checkout/<orgSlug>/<campaignId>` is public and serves
+  // the live turf board for self-serve sign-out.
+  selfCheckoutEnabled: boolean().notNull().default(false),
 });

@@ -10,7 +10,6 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as LoginRouteImport } from './routes/login'
-import { Route as BadgesRouteImport } from './routes/badges'
 import { Route as OrgSlugRouteRouteImport } from './routes/$orgSlug/route'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as OrgSlugIndexRouteImport } from './routes/$orgSlug/index'
@@ -35,6 +34,7 @@ import { Route as OrgSlugSegmentsIndexRouteImport } from './routes/$orgSlug/segm
 import { Route as OrgSlugScriptsIndexRouteImport } from './routes/$orgSlug/scripts/index'
 import { Route as OrgSlugDataIndexRouteImport } from './routes/$orgSlug/data/index'
 import { Route as OrgSlugCampaignsIndexRouteImport } from './routes/$orgSlug/campaigns/index'
+import { Route as CheckoutOrgSlugCampaignIdRouteImport } from './routes/checkout.$orgSlug.$campaignId'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as OrgSlugZonesZoneGroupIdRouteImport } from './routes/$orgSlug/zones/$zoneGroupId'
 import { Route as OrgSlugSegmentsSegmentIdRouteImport } from './routes/$orgSlug/segments/$segmentId'
@@ -51,17 +51,14 @@ import { Route as ApiWebOrgSlugCustomFieldAppendRouteImport } from './routes/api
 import { Route as ApiNativeRpcSplatRouteImport } from './routes/api/native.rpc.$'
 import { Route as OrgSlugCampaignsCampaignIdCutIndexRouteImport } from './routes/$orgSlug/campaigns/$campaignId/cut/index'
 import { Route as ApiWebOrgSlugRpcSplatRouteImport } from './routes/api/web.$orgSlug.rpc.$'
+import { Route as ApiCheckoutOrgSlugCampaignIdLiveRouteImport } from './routes/api/checkout.$orgSlug.$campaignId.live'
 import { Route as OrgSlugCampaignsCampaignIdCutZoneIdRouteImport } from './routes/$orgSlug/campaigns/$campaignId/cut/$zoneId'
 import { Route as ApiWebOrgSlugBoundariesKeyGroupGeojsonRouteImport } from './routes/api/web.$orgSlug.boundaries.$keyGroup.geojson'
+import { Route as ApiCheckoutOrgSlugCampaignIdRpcSplatRouteImport } from './routes/api/checkout.$orgSlug.$campaignId.rpc.$'
 
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const BadgesRoute = BadgesRouteImport.update({
-  id: '/badges',
-  path: '/badges',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OrgSlugRouteRoute = OrgSlugRouteRouteImport.update({
@@ -184,6 +181,12 @@ const OrgSlugCampaignsIndexRoute = OrgSlugCampaignsIndexRouteImport.update({
   path: '/',
   getParentRoute: () => OrgSlugCampaignsRouteRoute,
 } as any)
+const CheckoutOrgSlugCampaignIdRoute =
+  CheckoutOrgSlugCampaignIdRouteImport.update({
+    id: '/checkout/$orgSlug/$campaignId',
+    path: '/checkout/$orgSlug/$campaignId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
@@ -272,6 +275,12 @@ const ApiWebOrgSlugRpcSplatRoute = ApiWebOrgSlugRpcSplatRouteImport.update({
   path: '/api/web/$orgSlug/rpc/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCheckoutOrgSlugCampaignIdLiveRoute =
+  ApiCheckoutOrgSlugCampaignIdLiveRouteImport.update({
+    id: '/api/checkout/$orgSlug/$campaignId/live',
+    path: '/api/checkout/$orgSlug/$campaignId/live',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const OrgSlugCampaignsCampaignIdCutZoneIdRoute =
   OrgSlugCampaignsCampaignIdCutZoneIdRouteImport.update({
     id: '/$campaignId/cut/$zoneId',
@@ -284,11 +293,16 @@ const ApiWebOrgSlugBoundariesKeyGroupGeojsonRoute =
     path: '/api/web/$orgSlug/boundaries/$keyGroup/geojson',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiCheckoutOrgSlugCampaignIdRpcSplatRoute =
+  ApiCheckoutOrgSlugCampaignIdRpcSplatRouteImport.update({
+    id: '/api/checkout/$orgSlug/$campaignId/rpc/$',
+    path: '/api/checkout/$orgSlug/$campaignId/rpc/$',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/$orgSlug': typeof OrgSlugRouteRouteWithChildren
-  '/badges': typeof BadgesRoute
   '/login': typeof LoginRoute
   '/$orgSlug/campaigns': typeof OrgSlugCampaignsRouteRouteWithChildren
   '/$orgSlug/data': typeof OrgSlugDataRouteRouteWithChildren
@@ -311,6 +325,7 @@ export interface FileRoutesByFullPath {
   '/$orgSlug/segments/$segmentId': typeof OrgSlugSegmentsSegmentIdRoute
   '/$orgSlug/zones/$zoneGroupId': typeof OrgSlugZonesZoneGroupIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/checkout/$orgSlug/$campaignId': typeof CheckoutOrgSlugCampaignIdRoute
   '/$orgSlug/campaigns/': typeof OrgSlugCampaignsIndexRoute
   '/$orgSlug/data/': typeof OrgSlugDataIndexRoute
   '/$orgSlug/scripts/': typeof OrgSlugScriptsIndexRoute
@@ -327,13 +342,14 @@ export interface FileRoutesByFullPath {
   '/auth/email/$email/$code': typeof AuthEmailEmailCodeRoute
   '/$orgSlug/campaigns/$campaignId/': typeof OrgSlugCampaignsCampaignIdIndexRoute
   '/$orgSlug/campaigns/$campaignId/cut/$zoneId': typeof OrgSlugCampaignsCampaignIdCutZoneIdRoute
+  '/api/checkout/$orgSlug/$campaignId/live': typeof ApiCheckoutOrgSlugCampaignIdLiveRoute
   '/api/web/$orgSlug/rpc/$': typeof ApiWebOrgSlugRpcSplatRoute
   '/$orgSlug/campaigns/$campaignId/cut/': typeof OrgSlugCampaignsCampaignIdCutIndexRoute
+  '/api/checkout/$orgSlug/$campaignId/rpc/$': typeof ApiCheckoutOrgSlugCampaignIdRpcSplatRoute
   '/api/web/$orgSlug/boundaries/$keyGroup/geojson': typeof ApiWebOrgSlugBoundariesKeyGroupGeojsonRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/badges': typeof BadgesRoute
   '/login': typeof LoginRoute
   '/$orgSlug/account': typeof OrgSlugAccountRoute
   '/$orgSlug/lookup': typeof OrgSlugLookupRoute
@@ -351,6 +367,7 @@ export interface FileRoutesByTo {
   '/$orgSlug/segments/$segmentId': typeof OrgSlugSegmentsSegmentIdRoute
   '/$orgSlug/zones/$zoneGroupId': typeof OrgSlugZonesZoneGroupIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/checkout/$orgSlug/$campaignId': typeof CheckoutOrgSlugCampaignIdRoute
   '/$orgSlug/campaigns': typeof OrgSlugCampaignsIndexRoute
   '/$orgSlug/data': typeof OrgSlugDataIndexRoute
   '/$orgSlug/scripts': typeof OrgSlugScriptsIndexRoute
@@ -367,15 +384,16 @@ export interface FileRoutesByTo {
   '/auth/email/$email/$code': typeof AuthEmailEmailCodeRoute
   '/$orgSlug/campaigns/$campaignId': typeof OrgSlugCampaignsCampaignIdIndexRoute
   '/$orgSlug/campaigns/$campaignId/cut/$zoneId': typeof OrgSlugCampaignsCampaignIdCutZoneIdRoute
+  '/api/checkout/$orgSlug/$campaignId/live': typeof ApiCheckoutOrgSlugCampaignIdLiveRoute
   '/api/web/$orgSlug/rpc/$': typeof ApiWebOrgSlugRpcSplatRoute
   '/$orgSlug/campaigns/$campaignId/cut': typeof OrgSlugCampaignsCampaignIdCutIndexRoute
+  '/api/checkout/$orgSlug/$campaignId/rpc/$': typeof ApiCheckoutOrgSlugCampaignIdRpcSplatRoute
   '/api/web/$orgSlug/boundaries/$keyGroup/geojson': typeof ApiWebOrgSlugBoundariesKeyGroupGeojsonRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/$orgSlug': typeof OrgSlugRouteRouteWithChildren
-  '/badges': typeof BadgesRoute
   '/login': typeof LoginRoute
   '/$orgSlug/campaigns': typeof OrgSlugCampaignsRouteRouteWithChildren
   '/$orgSlug/data': typeof OrgSlugDataRouteRouteWithChildren
@@ -398,6 +416,7 @@ export interface FileRoutesById {
   '/$orgSlug/segments/$segmentId': typeof OrgSlugSegmentsSegmentIdRoute
   '/$orgSlug/zones/$zoneGroupId': typeof OrgSlugZonesZoneGroupIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/checkout/$orgSlug/$campaignId': typeof CheckoutOrgSlugCampaignIdRoute
   '/$orgSlug/campaigns/': typeof OrgSlugCampaignsIndexRoute
   '/$orgSlug/data/': typeof OrgSlugDataIndexRoute
   '/$orgSlug/scripts/': typeof OrgSlugScriptsIndexRoute
@@ -414,8 +433,10 @@ export interface FileRoutesById {
   '/auth/email/$email/$code': typeof AuthEmailEmailCodeRoute
   '/$orgSlug/campaigns/$campaignId/': typeof OrgSlugCampaignsCampaignIdIndexRoute
   '/$orgSlug/campaigns/$campaignId/cut/$zoneId': typeof OrgSlugCampaignsCampaignIdCutZoneIdRoute
+  '/api/checkout/$orgSlug/$campaignId/live': typeof ApiCheckoutOrgSlugCampaignIdLiveRoute
   '/api/web/$orgSlug/rpc/$': typeof ApiWebOrgSlugRpcSplatRoute
   '/$orgSlug/campaigns/$campaignId/cut/': typeof OrgSlugCampaignsCampaignIdCutIndexRoute
+  '/api/checkout/$orgSlug/$campaignId/rpc/$': typeof ApiCheckoutOrgSlugCampaignIdRpcSplatRoute
   '/api/web/$orgSlug/boundaries/$keyGroup/geojson': typeof ApiWebOrgSlugBoundariesKeyGroupGeojsonRoute
 }
 export interface FileRouteTypes {
@@ -423,7 +444,6 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/$orgSlug'
-    | '/badges'
     | '/login'
     | '/$orgSlug/campaigns'
     | '/$orgSlug/data'
@@ -446,6 +466,7 @@ export interface FileRouteTypes {
     | '/$orgSlug/segments/$segmentId'
     | '/$orgSlug/zones/$zoneGroupId'
     | '/api/auth/$'
+    | '/checkout/$orgSlug/$campaignId'
     | '/$orgSlug/campaigns/'
     | '/$orgSlug/data/'
     | '/$orgSlug/scripts/'
@@ -462,13 +483,14 @@ export interface FileRouteTypes {
     | '/auth/email/$email/$code'
     | '/$orgSlug/campaigns/$campaignId/'
     | '/$orgSlug/campaigns/$campaignId/cut/$zoneId'
+    | '/api/checkout/$orgSlug/$campaignId/live'
     | '/api/web/$orgSlug/rpc/$'
     | '/$orgSlug/campaigns/$campaignId/cut/'
+    | '/api/checkout/$orgSlug/$campaignId/rpc/$'
     | '/api/web/$orgSlug/boundaries/$keyGroup/geojson'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/badges'
     | '/login'
     | '/$orgSlug/account'
     | '/$orgSlug/lookup'
@@ -486,6 +508,7 @@ export interface FileRouteTypes {
     | '/$orgSlug/segments/$segmentId'
     | '/$orgSlug/zones/$zoneGroupId'
     | '/api/auth/$'
+    | '/checkout/$orgSlug/$campaignId'
     | '/$orgSlug/campaigns'
     | '/$orgSlug/data'
     | '/$orgSlug/scripts'
@@ -502,14 +525,15 @@ export interface FileRouteTypes {
     | '/auth/email/$email/$code'
     | '/$orgSlug/campaigns/$campaignId'
     | '/$orgSlug/campaigns/$campaignId/cut/$zoneId'
+    | '/api/checkout/$orgSlug/$campaignId/live'
     | '/api/web/$orgSlug/rpc/$'
     | '/$orgSlug/campaigns/$campaignId/cut'
+    | '/api/checkout/$orgSlug/$campaignId/rpc/$'
     | '/api/web/$orgSlug/boundaries/$keyGroup/geojson'
   id:
     | '__root__'
     | '/'
     | '/$orgSlug'
-    | '/badges'
     | '/login'
     | '/$orgSlug/campaigns'
     | '/$orgSlug/data'
@@ -532,6 +556,7 @@ export interface FileRouteTypes {
     | '/$orgSlug/segments/$segmentId'
     | '/$orgSlug/zones/$zoneGroupId'
     | '/api/auth/$'
+    | '/checkout/$orgSlug/$campaignId'
     | '/$orgSlug/campaigns/'
     | '/$orgSlug/data/'
     | '/$orgSlug/scripts/'
@@ -548,18 +573,20 @@ export interface FileRouteTypes {
     | '/auth/email/$email/$code'
     | '/$orgSlug/campaigns/$campaignId/'
     | '/$orgSlug/campaigns/$campaignId/cut/$zoneId'
+    | '/api/checkout/$orgSlug/$campaignId/live'
     | '/api/web/$orgSlug/rpc/$'
     | '/$orgSlug/campaigns/$campaignId/cut/'
+    | '/api/checkout/$orgSlug/$campaignId/rpc/$'
     | '/api/web/$orgSlug/boundaries/$keyGroup/geojson'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   OrgSlugRouteRoute: typeof OrgSlugRouteRouteWithChildren
-  BadgesRoute: typeof BadgesRoute
   LoginRoute: typeof LoginRoute
   TCodeRoute: typeof TCodeRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  CheckoutOrgSlugCampaignIdRoute: typeof CheckoutOrgSlugCampaignIdRoute
   ApiNativeRpcSplatRoute: typeof ApiNativeRpcSplatRoute
   ApiWebOrgSlugCustomFieldAppendRoute: typeof ApiWebOrgSlugCustomFieldAppendRoute
   ApiWebOrgSlugCustomFieldInspectRoute: typeof ApiWebOrgSlugCustomFieldInspectRoute
@@ -568,7 +595,9 @@ export interface RootRouteChildren {
   ApiWebOrgSlugSegmentExportRoute: typeof ApiWebOrgSlugSegmentExportRoute
   ApiWebOrgSlugSegmentPointsRoute: typeof ApiWebOrgSlugSegmentPointsRoute
   AuthEmailEmailCodeRoute: typeof AuthEmailEmailCodeRoute
+  ApiCheckoutOrgSlugCampaignIdLiveRoute: typeof ApiCheckoutOrgSlugCampaignIdLiveRoute
   ApiWebOrgSlugRpcSplatRoute: typeof ApiWebOrgSlugRpcSplatRoute
+  ApiCheckoutOrgSlugCampaignIdRpcSplatRoute: typeof ApiCheckoutOrgSlugCampaignIdRpcSplatRoute
   ApiWebOrgSlugBoundariesKeyGroupGeojsonRoute: typeof ApiWebOrgSlugBoundariesKeyGroupGeojsonRoute
 }
 
@@ -579,13 +608,6 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/badges': {
-      id: '/badges'
-      path: '/badges'
-      fullPath: '/badges'
-      preLoaderRoute: typeof BadgesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/$orgSlug': {
@@ -756,6 +778,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrgSlugCampaignsIndexRouteImport
       parentRoute: typeof OrgSlugCampaignsRouteRoute
     }
+    '/checkout/$orgSlug/$campaignId': {
+      id: '/checkout/$orgSlug/$campaignId'
+      path: '/checkout/$orgSlug/$campaignId'
+      fullPath: '/checkout/$orgSlug/$campaignId'
+      preLoaderRoute: typeof CheckoutOrgSlugCampaignIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/api/auth/$'
@@ -868,6 +897,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiWebOrgSlugRpcSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/checkout/$orgSlug/$campaignId/live': {
+      id: '/api/checkout/$orgSlug/$campaignId/live'
+      path: '/api/checkout/$orgSlug/$campaignId/live'
+      fullPath: '/api/checkout/$orgSlug/$campaignId/live'
+      preLoaderRoute: typeof ApiCheckoutOrgSlugCampaignIdLiveRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/$orgSlug/campaigns/$campaignId/cut/$zoneId': {
       id: '/$orgSlug/campaigns/$campaignId/cut/$zoneId'
       path: '/$campaignId/cut/$zoneId'
@@ -880,6 +916,13 @@ declare module '@tanstack/react-router' {
       path: '/api/web/$orgSlug/boundaries/$keyGroup/geojson'
       fullPath: '/api/web/$orgSlug/boundaries/$keyGroup/geojson'
       preLoaderRoute: typeof ApiWebOrgSlugBoundariesKeyGroupGeojsonRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/checkout/$orgSlug/$campaignId/rpc/$': {
+      id: '/api/checkout/$orgSlug/$campaignId/rpc/$'
+      path: '/api/checkout/$orgSlug/$campaignId/rpc/$'
+      fullPath: '/api/checkout/$orgSlug/$campaignId/rpc/$'
+      preLoaderRoute: typeof ApiCheckoutOrgSlugCampaignIdRpcSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -1003,10 +1046,10 @@ const OrgSlugRouteRouteWithChildren = OrgSlugRouteRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   OrgSlugRouteRoute: OrgSlugRouteRouteWithChildren,
-  BadgesRoute: BadgesRoute,
   LoginRoute: LoginRoute,
   TCodeRoute: TCodeRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  CheckoutOrgSlugCampaignIdRoute: CheckoutOrgSlugCampaignIdRoute,
   ApiNativeRpcSplatRoute: ApiNativeRpcSplatRoute,
   ApiWebOrgSlugCustomFieldAppendRoute: ApiWebOrgSlugCustomFieldAppendRoute,
   ApiWebOrgSlugCustomFieldInspectRoute: ApiWebOrgSlugCustomFieldInspectRoute,
@@ -1015,7 +1058,10 @@ const rootRouteChildren: RootRouteChildren = {
   ApiWebOrgSlugSegmentExportRoute: ApiWebOrgSlugSegmentExportRoute,
   ApiWebOrgSlugSegmentPointsRoute: ApiWebOrgSlugSegmentPointsRoute,
   AuthEmailEmailCodeRoute: AuthEmailEmailCodeRoute,
+  ApiCheckoutOrgSlugCampaignIdLiveRoute: ApiCheckoutOrgSlugCampaignIdLiveRoute,
   ApiWebOrgSlugRpcSplatRoute: ApiWebOrgSlugRpcSplatRoute,
+  ApiCheckoutOrgSlugCampaignIdRpcSplatRoute:
+    ApiCheckoutOrgSlugCampaignIdRpcSplatRoute,
   ApiWebOrgSlugBoundariesKeyGroupGeojsonRoute:
     ApiWebOrgSlugBoundariesKeyGroupGeojsonRoute,
 }
