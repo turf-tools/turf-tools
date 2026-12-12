@@ -362,6 +362,7 @@ function DatasetEditor({
       <div className="flex min-h-0 flex-1 gap-6">
         <VersionsCard
           versions={dataset.versions}
+          orgSlug={orgSlug}
           timezone={timezone}
           status={effectiveStatus}
           onAllArchived={goToIndex}
@@ -386,13 +387,29 @@ function DatasetEditor({
 // Versions
 // ---------------------------------------------------------------------------
 
+const GEOCODE_REASON_LABELS: Record<string, string> = {
+  unparseable_house: "unparseable house",
+  wrong_zip: "wrong ZIP",
+  no_match: "no match",
+};
+
+function geocodeReasonLabel(reason: string): string {
+  return GEOCODE_REASON_LABELS[reason] ?? reason.replaceAll("_", " ");
+}
+
+function geocodeFailuresHref(orgSlug: string, versionId: string): string {
+  return `/api/web/${orgSlug}/geocode-failures?versionId=${encodeURIComponent(versionId)}`;
+}
+
 function VersionsCard({
   versions,
+  orgSlug,
   timezone,
   status,
   onAllArchived,
 }: {
   versions: VersionRow[];
+  orgSlug: string;
   timezone: string;
   status: DataSearch["status"];
   // Fired when archiving a row leaves no unarchived versions — the
@@ -443,20 +460,44 @@ function VersionsCard({
     status === "all" ? true : status === "archived" ? v.isArchived : !v.isArchived,
   );
 
-  // Which version the details dialog shows — held separately from the open
-  // flag so the dialog body doesn't flash a fallback during the close
+  // Newest ready version with unmatched people — surfaces a post-import
+  // Callout so drops aren't only visible inside Details.
+  const geocodeNotice = visible.find(
+    (v) => v.status === "ready" && (v.geocoding?.unmatched ?? 0) > 0,
+  );
+  const [dismissedGeocodeVersionId, setDismissedGeocodeVersionId] = useState<string | null>(null);
+  const showGeocodeNotice =
+    geocodeNotice != null && geocodeNotice.versionId !== dismissedGeocodeVersionId;
+
+  // Which version the details / failures dialogs show — held separately from
+  // the open flag so the dialog body doesn't flash a fallback during the close
   // animation.
   const [detailsVersion, setDetailsVersion] = useState<VersionRow | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [failuresVersion, setFailuresVersion] = useState<VersionRow | null>(null);
+  const [failuresOpen, setFailuresOpen] = useState(false);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
       <DetailsDialog
         open={detailsOpen}
         onOpenChange={setDetailsOpen}
         version={detailsVersion}
         timezone={timezone}
       />
+      <FailuresDialog
+        open={failuresOpen}
+        onOpenChange={setFailuresOpen}
+        version={failuresVersion}
+        orgSlug={orgSlug}
+      />
+      {showGeocodeNotice && geocodeNotice.geocoding ? (
+        <GeocodeCallout
+          geocoding={geocodeNotice.geocoding}
+          versionLabel={`v${geocodeNotice.versionNumber}`}
+          onDismiss={() => setDismissedGeocodeVersionId(geocodeNotice.versionId)}
+        />
+      ) : null}
       <Table containerClassName="min-h-0 flex-1 overflow-y-auto" className="table-fixed">
         <TableHeader className="[&_th]:sticky [&_th]:top-0 [&_th]:z-10 [&_th]:bg-background">
           <TableRow>
@@ -491,6 +532,7 @@ function VersionsCard({
                   ? Math.min(100, Math.round(((v.importStep ?? 0) / v.importTotalSteps) * 100))
                   : 0
                 : null;
+            const unmatched = v.geocoding?.unmatched ?? 0;
             return (
               <TableRow key={v.versionId} className={cn(v.isArchived && "text-muted-foreground")}>
                 <TableCell>
@@ -512,6 +554,12 @@ function VersionsCard({
                   <Pill variant="number" className="min-w-0">
                     <span className="truncate">
                       {v.rowCount != null ? v.rowCount.toLocaleString() : ""}
+                      {unmatched > 0 ? (
+                        <span className="text-muted-foreground">
+                          {" "}
+                          · {unmatched.toLocaleString()} failures
+                        </span>
+                      ) : null}
                     </span>
                   </Pill>
                 </TableCell>
@@ -534,12 +582,17 @@ function VersionsCard({
                       !v.isArchived &&
                       (v.status === "ready" || v.status === "failed")
                     }
+                    canViewFailures={unmatched > 0}
                     onMakeActive={() => makeActive.mutate(v.versionId)}
                     onArchive={() => archive.mutate(v.versionId)}
                     onUnarchive={() => unarchive.mutate(v.versionId)}
                     onDetails={() => {
                       setDetailsVersion(v);
                       setDetailsOpen(true);
+                    }}
+                    onFailures={() => {
+                      setFailuresVersion(v);
+                      setFailuresOpen(true);
                     }}
                   />
                 </TableCell>
@@ -552,22 +605,56 @@ function VersionsCard({
   );
 }
 
+function GeocodeCallout({
+  geocoding,
+  versionLabel,
+  onDismiss,
+}: {
+  geocoding: NonNullable<VersionRow["geocoding"]>;
+  versionLabel: string;
+  onDismiss?: () => void;
+}) {
+  const reasonBits = geocoding.byReason
+    .map((r) => `${r.count.toLocaleString()} ${geocodeReasonLabel(r.reason)}`)
+    .join(", ");
+  return (
+    <div className="flex flex-col gap-2">
+      <Callout tone="warning">
+        Imported {geocoding.matched.toLocaleString()} of {geocoding.totalPersons.toLocaleString()}{" "}
+        people in {versionLabel}. {geocoding.unmatched.toLocaleString()} could not be geocoded
+        {reasonBits ? ` (${reasonBits})` : ""}.
+      </Callout>
+      {onDismiss ? (
+        <div>
+          <Button variant="ghost" size="sm" onClick={onDismiss}>
+            Dismiss
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function VersionRowMenu({
   canActivate,
   isArchived,
   canArchive,
+  canViewFailures,
   onMakeActive,
   onArchive,
   onUnarchive,
   onDetails,
+  onFailures,
 }: {
   canActivate: boolean;
   isArchived: boolean;
   canArchive: boolean;
+  canViewFailures: boolean;
   onMakeActive: () => void;
   onArchive: () => void;
   onUnarchive: () => void;
   onDetails: () => void;
+  onFailures: () => void;
 }) {
   return (
     <DropdownMenu>
@@ -583,6 +670,10 @@ function VersionRowMenu({
           <Icon name="file-text" />
           Details
         </DropdownMenuItem>
+        <DropdownMenuItem disabled={!canViewFailures} onClick={onFailures}>
+          <Icon name="triangle-alert" />
+          Failures
+        </DropdownMenuItem>
         {isArchived ? (
           <DropdownMenuItem onClick={onUnarchive}>
             <Icon name="archive-restore" />
@@ -596,6 +687,50 @@ function VersionRowMenu({
         )}
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+function FailuresDialog({
+  open,
+  onOpenChange,
+  version,
+  orgSlug,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  version: VersionRow | null;
+  orgSlug: string;
+}) {
+  const geocoding = version?.geocoding;
+  const reasonBits =
+    geocoding?.byReason
+      .map((r) => `${r.count.toLocaleString()} ${geocodeReasonLabel(r.reason)}`)
+      .join(", ") ?? "";
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogTitle>Failures</DialogTitle>
+        <DialogCloseX />
+        <DialogDescription>
+          {geocoding && version
+            ? `Imported ${geocoding.matched.toLocaleString()} of ${geocoding.totalPersons.toLocaleString()} people in v${version.versionNumber}. ${geocoding.unmatched.toLocaleString()} could not be geocoded${reasonBits ? ` (${reasonBits})` : ""}.`
+            : null}
+        </DialogDescription>
+        <div className="flex justify-end gap-2">
+          <DialogClose render={<Button variant="outline" type="button" />}>Close</DialogClose>
+          <Button
+            disabled={!version || !geocoding}
+            onClick={() => {
+              if (!version) return;
+              window.location.href = geocodeFailuresHref(orgSlug, version.versionId);
+            }}
+          >
+            <Icon name="download" className="size-4" />
+            Download
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -627,6 +762,8 @@ function DetailsDialog({
           new Date(version.finishedAt).getTime() - new Date(version.importedAt).getTime(),
         )
       : null;
+  const geocoding = version?.status === "ready" ? version.geocoding : null;
+  const hasUnmatched = (geocoding?.unmatched ?? 0) > 0;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       {/* Capped to the window; a long error scrolls inside its own box. */}
@@ -666,6 +803,8 @@ function DetailsDialog({
           </Callout>
         ) : version?.status === "importing" ? (
           <Callout tone="pending">Import in progress with no errors so far.</Callout>
+        ) : hasUnmatched && geocoding && version ? (
+          <GeocodeCallout geocoding={geocoding} versionLabel={`v${version.versionNumber}`} />
         ) : (
           <Callout tone="success">Completed with no errors.</Callout>
         )}
