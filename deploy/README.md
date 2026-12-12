@@ -22,7 +22,7 @@ Postgres and the data server listen only on the machine's loopback interface. Yo
 - **A Linux machine** with an x86-64 (amd64) processor and Docker (the published images are amd64 only).
 - **A domain name** pointing at the machine, with ports 80 and 443 open to the internet (and 22 for SSH).
 - **An S3-compatible bucket** and an access key for it, from any provider that accepts path-style requests.
-- **An SMTP account** for sign-in emails (without one, sign-in links are printed to the web service's log).
+- **An SMTP account** for sign-in emails (without one, sign-in links are printed to the web service's log). Some clouds block the standard SMTP ports: DigitalOcean blocks 25, 465 and 587 on Droplets. Most providers also listen on an alternate port, such as 2587 for Resend or 2525 for Mailgun; set `SMTP_PORT` to it.
 - **On your own computer**: a checkout of this repository with [Node.js](https://nodejs.org/) and [pnpm](https://pnpm.io/) (`pnpm install`), and SSH access to the machine for database setup.
 
 For compute and memory resources, peak memory needs are mainly driven by voter imports running in the data service (several GBs for large cities and states). You can use `DUCKDB_MEMORY_LIMIT` to cap each of the data service's query engines, but the service as a whole uses a few GB more than that during an import. Several cores are useful for voter filtering performance, especially with multiple users. Local disk holds the street data downloaded per state (a few GB each) plus the database and backups. The best performance we've seen is on a bare metal box with multiple cores and lots of RAM, but we've also run it fine on standard Digital Ocean droplets.
