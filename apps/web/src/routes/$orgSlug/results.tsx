@@ -644,7 +644,7 @@ function ResultsIndex() {
             hugs its table; the map absorbs whatever width remains. */}
         <div
           className={cn(
-            "flex min-h-0 flex-col overflow-hidden rounded-lg border border-border bg-card",
+            "flex min-h-0 flex-col overflow-hidden rounded-lg border border-border bg-card max-w-full",
             mapCollapsed ? "flex-1" : "shrink-0",
           )}
           // +2px: the borders live inside the border-box width; without
