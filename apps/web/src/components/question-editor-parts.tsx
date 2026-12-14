@@ -422,19 +422,17 @@ function OptionRow({
   return (
     <div className="flex items-center gap-1.5">
       <div className="relative flex-1 min-w-0">
-        <button
-          type="button"
+        <div
+          aria-hidden
           className={cn(
-            "outline-none focus-visible:focus-ring",
-            "absolute left-2 top-1/2 -translate-y-1/2 cursor-grab touch-none",
-            "text-muted-foreground/40 hover:text-muted-foreground disabled:pointer-events-none",
+            "absolute left-2 top-1/2 -translate-y-1/2 cursor-grab touch-none select-none",
+            "text-muted-foreground/40 hover:text-muted-foreground",
+            disabled && "pointer-events-none",
           )}
           onPointerDown={(e) => dragControls?.start(e)}
-          aria-label="Drag to reorder"
-          disabled={disabled}
         >
           <Icon name="grip-vertical" className="size-3.5" />
-        </button>
+        </div>
         <BlurSaveInput
           value={option.text}
           onCommit={onChangeText}

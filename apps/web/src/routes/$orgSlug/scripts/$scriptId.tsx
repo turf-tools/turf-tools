@@ -611,20 +611,16 @@ function GripHandle({
   disabled: boolean;
 }) {
   return (
-    <button
-      type="button"
+    <div
+      aria-hidden
       className={cn(
-        "outline-none focus-visible:focus-ring",
-        "cursor-grab touch-none text-muted-foreground/40 hover:text-muted-foreground shrink-0",
-        "disabled:pointer-events-none",
-        RAISED_WHEN_ENABLED,
+        "cursor-grab touch-none select-none text-muted-foreground/40 hover:text-muted-foreground shrink-0",
+        disabled ? "pointer-events-none" : "relative z-20",
       )}
       onPointerDown={(e) => dragControls?.start(e)}
-      aria-label="Drag to reorder"
-      disabled={disabled}
     >
       <Icon name="grip-vertical" className="size-3.5" />
-    </button>
+    </div>
   );
 }
 

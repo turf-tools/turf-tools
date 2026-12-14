@@ -644,14 +644,13 @@ function StepRow({
         )}
       >
         <div className="flex items-center gap-1.5 min-w-0">
-          <button
-            type="button"
-            className="cursor-grab touch-none text-muted-foreground/40 hover:text-muted-foreground shrink-0 outline-none focus-visible:focus-ring"
+          <div
+            aria-hidden
+            className="cursor-grab touch-none select-none text-muted-foreground/40 hover:text-muted-foreground shrink-0"
             onPointerDown={(e) => dragControls?.start(e)}
-            aria-label="Drag to reorder"
           >
             <Icon name="grip-vertical" className="size-3.5" />
-          </button>
+          </div>
           <span className="text-sm truncate">
             <span className="text-muted-foreground pr-2 tabular-nums">{number}</span>
             {label}

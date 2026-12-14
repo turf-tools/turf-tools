@@ -494,14 +494,13 @@ function ZoneGroupEditor() {
                       {/* min-h matches the campaign card's top row so both
                           cards share one height. */}
                       <div className="flex min-h-8 items-center gap-2">
-                        <button
-                          type="button"
-                          className="shrink-0 cursor-grab touch-none text-muted-foreground/40 hover:text-muted-foreground outline-none focus-visible:focus-ring"
-                          aria-label="Drag to reorder"
+                        <div
+                          aria-hidden
+                          className="shrink-0 cursor-grab touch-none select-none text-muted-foreground/40 hover:text-muted-foreground"
                           onPointerDown={(e) => dragControls.start(e)}
                         >
                           <Icon name="grip-vertical" className="size-3.5" />
-                        </button>
+                        </div>
                         {/* Heatmap swatches: 90% opacity sits visually with
                             the map's 0.8 fills (different grounds wash color
                             differently), and colorless while counts are in
