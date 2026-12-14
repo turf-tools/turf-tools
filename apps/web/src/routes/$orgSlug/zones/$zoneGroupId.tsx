@@ -484,6 +484,7 @@ function ZoneGroupEditor() {
                         }
                       }}
                       className={cn(
+                        "outline-none focus-visible:focus-ring",
                         "flex flex-col gap-1.5 rounded-md border bg-card p-2 pl-3 text-left",
                         isActive
                           ? "border-foreground"
@@ -495,7 +496,7 @@ function ZoneGroupEditor() {
                       <div className="flex min-h-8 items-center gap-2">
                         <button
                           type="button"
-                          className="shrink-0 cursor-grab touch-none text-muted-foreground/40 hover:text-muted-foreground"
+                          className="shrink-0 cursor-grab touch-none text-muted-foreground/40 hover:text-muted-foreground outline-none focus-visible:focus-ring"
                           aria-label="Drag to reorder"
                           onPointerDown={(e) => dragControls.start(e)}
                         >
@@ -596,6 +597,7 @@ function ZoneGroupEditor() {
               })
             }
             className={cn(
+              "outline-none focus-visible:focus-ring",
               "flex h-11 items-center justify-between gap-2",
               "rounded-md border border-border bg-card px-3 py-2 text-left",
               "text-muted-foreground hover:border-muted-foreground hover:text-foreground",

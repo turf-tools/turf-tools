@@ -79,11 +79,13 @@ function VerifyPage() {
         {error ? (
           <>
             <p className="mb-8 text-center text-[16px] text-muted-foreground">{error}</p>
-            <Link to="/login" className="block">
-              <Button variant="outline" className="h-10 w-full text-[16px]">
-                Return to login
-              </Button>
-            </Link>
+            <Button
+              variant="outline"
+              className="h-10 w-full text-[16px]"
+              render={<Link to="/login" />}
+            >
+              Return to login
+            </Button>
           </>
         ) : (
           <>

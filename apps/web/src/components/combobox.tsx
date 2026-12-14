@@ -25,7 +25,7 @@ function ComboboxChips({
       className={cn(
         "flex min-h-7 w-full cursor-text flex-wrap items-center gap-0.75",
         "rounded-md border border-border bg-card px-2 py-0.5 text-sm",
-        "focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/50",
+        "focus-within:focus-ring",
         // With chips, a 3px inset on every side.
         "has-data-[slot=combobox-chip]:p-0.75",
         className,

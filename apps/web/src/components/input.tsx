@@ -8,7 +8,7 @@ function Input({ className, type = "text", ...props }: ComponentProps<"input">) 
       className={cn(
         "flex h-9 w-full rounded-md border border-border bg-card px-3 py-1 text-sm",
         "placeholder:text-muted-foreground",
-        "focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50",
+        "focus-visible:focus-ring",
         "outline-none",
         "disabled:cursor-not-allowed",
         className,

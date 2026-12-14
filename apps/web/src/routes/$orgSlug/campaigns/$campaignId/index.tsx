@@ -720,6 +720,7 @@ function ZoneRow({
         }
       }}
       className={cn(
+        "outline-none focus-visible:focus-ring",
         "flex flex-col gap-1.5 rounded-md border bg-card p-2 pl-3 text-left",
         selected ? "border-foreground" : "border-border hover:border-muted-foreground",
       )}

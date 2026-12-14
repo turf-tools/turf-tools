@@ -42,6 +42,7 @@ const active = (rows: ReadonlyArray<{ isArchived: boolean }>) =>
   rows.filter((r) => !r.isArchived).length;
 
 const cardClass = cn(
+  "outline-none focus-visible:focus-ring",
   "flex flex-col gap-1 rounded-lg border border-border bg-card p-4",
   "transition-colors hover:bg-accent",
 );

@@ -544,6 +544,7 @@ function CreateZoneGroupDialog({
                     onClick={() => setKeyGroup(kg.value)}
                     disabled={pending}
                     className={cn(
+                      "outline-none focus-visible:focus-ring",
                       "rounded-md border border-border px-2.5 py-1 text-sm disabled:cursor-not-allowed active:translate-y-px",
                       selected ? "bg-foreground/10" : "bg-background hover:bg-muted",
                     )}

@@ -136,7 +136,7 @@ function DialogCloseX() {
       className={cn(
         "absolute top-3 right-3 flex size-7 items-center justify-center rounded-md",
         "text-foreground hover:bg-muted",
-        "outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+        "outline-none focus-visible:focus-ring",
       )}
     >
       <Icon name="x" className="size-4 [stroke-width:2.5]" />

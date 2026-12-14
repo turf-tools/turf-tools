@@ -275,7 +275,9 @@ function SegmentEditor() {
       <div
         ref={stepsContainerRef}
         className={cn(
-          "w-86 shrink-0 flex flex-col gap-3 overflow-y-auto",
+          // Inner padding the width of the focus ring, so the scroll edge
+          // doesn't clip it; the negative margin keeps the layout unchanged.
+          "w-86 shrink-0 flex flex-col gap-3 overflow-y-auto -m-0.5 p-0.5",
           // Catalog still in flight (hydration beat the streamed defs on a
           // slow-SSR refresh): hold the panel invisible so def-less cards
           // never paint, then fade the completed panel in.
@@ -644,7 +646,7 @@ function StepRow({
         <div className="flex items-center gap-1.5 min-w-0">
           <button
             type="button"
-            className="cursor-grab touch-none text-muted-foreground/40 hover:text-muted-foreground shrink-0"
+            className="cursor-grab touch-none text-muted-foreground/40 hover:text-muted-foreground shrink-0 outline-none focus-visible:focus-ring"
             onPointerDown={(e) => dragControls?.start(e)}
             aria-label="Drag to reorder"
           >

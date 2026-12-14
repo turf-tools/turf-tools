@@ -75,7 +75,7 @@ function OrgSwitcher({
         className={cn(
           "flex h-6 min-w-0 items-center gap-1 rounded-md -ml-1 px-1",
           "text-muted-foreground hover:bg-muted hover:text-foreground",
-          "outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+          "outline-none focus-visible:focus-ring",
         )}
       >
         <OrgName orgName={orgName} />

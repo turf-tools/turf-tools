@@ -16,9 +16,7 @@ export function chipClass(on = false): string {
     "rounded-[min(var(--radius-md),12px)] border text-[0.8rem] whitespace-nowrap",
     "cursor-pointer outline-none hover:bg-muted",
     on ? "border-muted-foreground bg-muted" : "border-input",
-    "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50",
-    "has-[[data-chip-label]:focus-visible]:border-ring",
-    "has-[[data-chip-label]:focus-visible]:ring-[3px] has-[[data-chip-label]:focus-visible]:ring-ring/50",
+    "focus-visible:focus-ring has-[[data-chip-label]:focus-visible]:focus-ring",
   );
 }
 

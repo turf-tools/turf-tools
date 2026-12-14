@@ -54,6 +54,7 @@ export function ResponseTypePicker({
           onClick={() => onChange(t)}
           disabled={disabled}
           className={cn(
+            "outline-none focus-visible:focus-ring",
             "rounded-md border border-border px-2.5 py-1 text-sm disabled:cursor-not-allowed active:translate-y-px",
             value === t ? "bg-foreground/10" : "bg-background hover:bg-muted",
           )}
@@ -424,6 +425,7 @@ function OptionRow({
         <button
           type="button"
           className={cn(
+            "outline-none focus-visible:focus-ring",
             "absolute left-2 top-1/2 -translate-y-1/2 cursor-grab touch-none",
             "text-muted-foreground/40 hover:text-muted-foreground disabled:pointer-events-none",
           )}
@@ -540,7 +542,7 @@ export function BlurSaveTextarea({
       className={cn(
         "block w-full resize-y rounded-md border border-border bg-card px-3 py-2 text-sm",
         "placeholder:text-muted-foreground",
-        "focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50",
+        "focus-visible:focus-ring",
         "outline-none",
         "disabled:cursor-not-allowed",
       )}

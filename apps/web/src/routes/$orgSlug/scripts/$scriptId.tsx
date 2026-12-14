@@ -614,6 +614,7 @@ function GripHandle({
     <button
       type="button"
       className={cn(
+        "outline-none focus-visible:focus-ring",
         "cursor-grab touch-none text-muted-foreground/40 hover:text-muted-foreground shrink-0",
         "disabled:pointer-events-none",
         RAISED_WHEN_ENABLED,

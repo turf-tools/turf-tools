@@ -18,6 +18,7 @@ export function LightDarkToggle() {
       type="button"
       onClick={() => setDark((d) => !d)}
       className={cn(
+        "outline-none focus-visible:focus-ring",
         "flex size-8 items-center justify-center",
         "rounded-full border border-border",
         "text-muted-foreground",
