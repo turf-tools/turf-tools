@@ -313,7 +313,9 @@ function ScriptEditor() {
       <div className="flex h-full gap-4">
         <div
           ref={stepsContainerRef}
-          className="flex w-[32rem] shrink-0 flex-col gap-3 overflow-y-auto"
+          // Inner padding the width of the focus ring, so the scroll edge
+          // doesn't clip it; the negative margin keeps the layout unchanged.
+          className="-m-0.5 flex w-[32rem] shrink-0 flex-col gap-3 overflow-y-auto p-0.5"
         >
           <div
             className={cn(
