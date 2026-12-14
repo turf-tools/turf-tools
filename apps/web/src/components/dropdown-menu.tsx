@@ -2,27 +2,10 @@ import { Icon } from "~/components/icon";
 import * as React from "react";
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 
-import { openedWithPointer } from "~/lib/popup-focus";
 import { cn } from "~/lib/utils";
 
-// Whether the open menu was opened with a pointer, for its content's
-// `finalFocus`: a menu reports how it opened only through `onOpenChange`.
-const OpenedWithPointerContext = React.createContext<React.RefObject<boolean> | null>(null);
-
-function DropdownMenu({ onOpenChange, ...props }: MenuPrimitive.Root.Props) {
-  const openedWithPointerRef = React.useRef(false);
-  return (
-    <OpenedWithPointerContext value={openedWithPointerRef}>
-      <MenuPrimitive.Root
-        data-slot="dropdown-menu"
-        onOpenChange={(open, eventDetails) => {
-          if (open) openedWithPointerRef.current = openedWithPointer(eventDetails.event);
-          onOpenChange?.(open, eventDetails);
-        }}
-        {...props}
-      />
-    </OpenedWithPointerContext>
-  );
+function DropdownMenu({ ...props }: MenuPrimitive.Root.Props) {
+  return <MenuPrimitive.Root data-slot="dropdown-menu" {...props} />;
 }
 
 function DropdownMenuPortal({ ...props }: MenuPrimitive.Portal.Props) {
@@ -39,15 +22,9 @@ function DropdownMenuContent({
   side = "bottom",
   sideOffset = 4,
   className,
-  finalFocus,
   ...props
 }: MenuPrimitive.Popup.Props &
   Pick<MenuPrimitive.Positioner.Props, "align" | "alignOffset" | "side" | "sideOffset">) {
-  // On close, focus returns to the trigger unless the menu was opened with a
-  // pointer, as popovers and dialogs (`useReturnFocus`). Callsites can pass
-  // their own `finalFocus`.
-  const openedWithPointerRef = React.useContext(OpenedWithPointerContext);
-  const returnFocus = () => !openedWithPointerRef?.current;
   return (
     <MenuPrimitive.Portal>
       <MenuPrimitive.Positioner
@@ -63,7 +40,6 @@ function DropdownMenuContent({
             "z-50 max-h-(--available-height) w-(--anchor-width) min-w-32 overflow-x-hidden overflow-y-auto rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none",
             className,
           )}
-          finalFocus={finalFocus ?? returnFocus}
           {...props}
         />
       </MenuPrimitive.Positioner>

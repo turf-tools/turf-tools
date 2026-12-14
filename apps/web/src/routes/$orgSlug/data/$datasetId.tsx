@@ -1111,7 +1111,6 @@ function UpdateDialog({
                 setSources(next);
               }}
               disabled={pending}
-              autoFocus
               base={base}
             />
           ) : (
