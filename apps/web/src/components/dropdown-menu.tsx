@@ -2,10 +2,26 @@ import { Icon } from "~/components/icon";
 import * as React from "react";
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 
+import { usePointerOpenFocus } from "~/lib/popup-focus";
 import { cn } from "~/lib/utils";
 
-function DropdownMenu({ ...props }: MenuPrimitive.Root.Props) {
-  return <MenuPrimitive.Root data-slot="dropdown-menu" {...props} />;
+// How the open menu was opened, for its content's `finalFocus`.
+const MenuFocusContext = React.createContext<ReturnType<typeof usePointerOpenFocus> | null>(null);
+
+function DropdownMenu({ onOpenChange, ...props }: MenuPrimitive.Root.Props) {
+  const focus = usePointerOpenFocus();
+  return (
+    <MenuFocusContext value={focus}>
+      <MenuPrimitive.Root
+        data-slot="dropdown-menu"
+        onOpenChange={(open, eventDetails) => {
+          focus.onOpenChange(open, eventDetails);
+          onOpenChange?.(open, eventDetails);
+        }}
+        {...props}
+      />
+    </MenuFocusContext>
+  );
 }
 
 function DropdownMenuPortal({ ...props }: MenuPrimitive.Portal.Props) {
@@ -22,9 +38,13 @@ function DropdownMenuContent({
   side = "bottom",
   sideOffset = 4,
   className,
+  finalFocus,
   ...props
 }: MenuPrimitive.Popup.Props &
   Pick<MenuPrimitive.Positioner.Props, "align" | "alignOffset" | "side" | "sideOffset">) {
+  // On close, focus returns to the trigger, without a ring after a pointer
+  // open (`usePointerOpenFocus`). Callsites can pass their own `finalFocus`.
+  const focus = React.use(MenuFocusContext);
   return (
     <MenuPrimitive.Portal>
       <MenuPrimitive.Positioner
@@ -35,11 +55,13 @@ function DropdownMenuContent({
         sideOffset={sideOffset}
       >
         <MenuPrimitive.Popup
+          ref={focus?.popupRef}
           data-slot="dropdown-menu-content"
           className={cn(
             "z-50 max-h-(--available-height) w-(--anchor-width) min-w-32 overflow-x-hidden overflow-y-auto rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none",
             className,
           )}
+          finalFocus={finalFocus ?? focus?.finalFocus}
           {...props}
         />
       </MenuPrimitive.Positioner>
