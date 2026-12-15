@@ -754,10 +754,10 @@ function DatePickerInput({
         />
         <PopoverContent
           align="start"
-          className="w-auto p-0"
           // Skip the fade/zoom animation so the close doesn't visually
-          // overlap the map refetch that follows a date selection.
-          style={{ animationDuration: "0s", transitionDuration: "0s" }}
+          // overlap the map refetch that follows a date selection. `!`: the
+          // popover's own animate-in/out classes otherwise win.
+          className="w-auto p-0 data-open:animate-none! data-closed:animate-none!"
         >
           <Calendar
             mode="single"
