@@ -570,7 +570,7 @@ function InviteDialog({
                     value={row.email}
                     onChange={(e) => updateRow(i, { email: e.target.value })}
                     disabled={pendingDelayed}
-                    autoFocus={i === rows.length - 1}
+                    autoFocus={i > 0 && i === rows.length - 1}
                     className="flex-5"
                   />
                   <Input

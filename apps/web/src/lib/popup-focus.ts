@@ -1,41 +1,67 @@
-import { type RefObject, useRef } from "react";
+import { useRef } from "react";
 
-// How a popup was opened, as base-ui reports it to `initialFocus`.
-export type OpenType = "mouse" | "touch" | "pen" | "keyboard" | "";
+// What a popover's or menu's root `onOpenChange` receives on a trigger press:
+// base-ui reports the trigger element and the native event that pressed it.
+type OpenChangeDetails = { trigger?: Element | null; event?: Event };
 
-type FocusTarget =
-  | boolean
-  | RefObject<HTMLElement | null>
-  | ((openType: OpenType) => void | boolean | HTMLElement | null);
-
-// A pointer open. An unknown one ("") counts as keyboard, so a screen
-// reader's activation still gets focus back.
-function isPointerOpen(openType: OpenType): boolean {
-  return openType === "mouse" || openType === "touch" || openType === "pen";
-}
-
-// On close, focus returns to the popup's trigger unless the popup was opened
-// with a pointer: keyboard and screen-reader users keep their place, as the
-// ARIA practices ask, and a mouse user never gets a focus ring on a trigger
-// they clicked. base-ui reports the open type only to `initialFocus`, so
-// this wraps it and hands back the matching `finalFocus`.
-export function useReturnFocus(initialFocus: FocusTarget) {
-  const openedBy = useRef<OpenType>("");
+// Return focus to the trigger without a ring after a pointer open. Focus
+// always returns (base-ui's default), but the Escape that closes the popup
+// would make the browser draw a ring on the button the user clicked. Keyboard
+// opens keep base-ui's return, ring included.
+//
+// The root forwards its `onOpenChange` here; the popup takes `popupRef` and
+// `finalFocus`.
+export function usePointerOpenFocus() {
+  const openedBy = useRef<{ trigger: HTMLElement | null; pointer: boolean }>({
+    trigger: null,
+    pointer: false,
+  });
+  const popupRef = useRef<HTMLDivElement | null>(null);
   return {
-    initialFocus: (openType: OpenType) => {
-      openedBy.current = openType;
-      if (typeof initialFocus === "function") return initialFocus(openType);
-      if (typeof initialFocus === "boolean") return initialFocus;
-      return initialFocus.current;
+    popupRef,
+    onOpenChange: (open: boolean, details: OpenChangeDetails) => {
+      if (open) {
+        openedBy.current = {
+          trigger: details.trigger instanceof HTMLElement ? details.trigger : null,
+          pointer: openedWithPointer(details.event),
+        };
+        return;
+      }
+      // Focus never left the trigger (nothing inside took it): clear the ring
+      // the closing key press put on it now, not after the close animation.
+      const { trigger, pointer } = openedBy.current;
+      if (pointer && trigger && document.activeElement === trigger) focusQuietly(trigger);
     },
-    finalFocus: () => !isPointerOpen(openedBy.current),
+    // base-ui `finalFocus`: `true` leaves the return to base-ui; `false` means
+    // we move focus ourselves.
+    finalFocus: () => {
+      const { trigger, pointer } = openedBy.current;
+      if (!pointer || !trigger?.isConnected) return true;
+      const popup = popupRef.current;
+      queueMicrotask(() => {
+        const active = document.activeElement;
+        if (active === trigger) return;
+        // Leave focus alone if something outside the popup took it on close,
+        // e.g. a dialog opened from a menu item.
+        if (active && active !== document.body && !popup?.contains(active)) return;
+        focusQuietly(trigger);
+      });
+      return false;
+    },
   };
 }
 
-// The same test for a menu, which reports how it opened only through its
-// root's `onOpenChange` event. A key press, or a click that counted no
-// clicks (Enter or Space on the trigger), is a keyboard open.
-export function openedWithPointer(event: Event | undefined): boolean {
+// Focus without a ring. Refocusing is the only way to clear one the browser
+// already drew, so an element that has focus is blurred first.
+function focusQuietly(el: HTMLElement) {
+  if (document.activeElement === el) el.blur();
+  // `focusVisible` isn't in TypeScript's DOM types yet.
+  el.focus({ preventScroll: true, focusVisible: false } as FocusOptions);
+}
+
+// A key press, or a click that counted no clicks (Enter or Space on a
+// button), is a keyboard open.
+function openedWithPointer(event: Event | undefined): boolean {
   if (!event || event instanceof KeyboardEvent) return false;
   if (event instanceof PointerEvent) return event.pointerType !== "";
   if (event instanceof MouseEvent) return event.detail > 0;

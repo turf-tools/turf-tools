@@ -484,6 +484,7 @@ function ZoneGroupEditor() {
                         }
                       }}
                       className={cn(
+                        "outline-none focus-visible:focus-ring",
                         "flex flex-col gap-1.5 rounded-md border bg-card p-2 pl-3 text-left",
                         isActive
                           ? "border-foreground"
@@ -493,14 +494,13 @@ function ZoneGroupEditor() {
                       {/* min-h matches the campaign card's top row so both
                           cards share one height. */}
                       <div className="flex min-h-8 items-center gap-2">
-                        <button
-                          type="button"
-                          className="shrink-0 cursor-grab touch-none text-muted-foreground/40 hover:text-muted-foreground"
-                          aria-label="Drag to reorder"
+                        <div
+                          aria-hidden
+                          className="shrink-0 cursor-grab touch-none select-none text-muted-foreground/40 hover:text-muted-foreground"
                           onPointerDown={(e) => dragControls.start(e)}
                         >
                           <Icon name="grip-vertical" className="size-3.5" />
-                        </button>
+                        </div>
                         {/* Heatmap swatches: 90% opacity sits visually with
                             the map's 0.8 fills (different grounds wash color
                             differently), and colorless while counts are in
@@ -596,6 +596,7 @@ function ZoneGroupEditor() {
               })
             }
             className={cn(
+              "outline-none focus-visible:focus-ring",
               "flex h-11 items-center justify-between gap-2",
               "rounded-md border border-border bg-card px-3 py-2 text-left",
               "text-muted-foreground hover:border-muted-foreground hover:text-foreground",

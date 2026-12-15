@@ -60,6 +60,7 @@ function RailItem({
         onRename?.();
       }}
       className={cn(
+        "outline-none focus-visible:focus-ring",
         "mx-2 my-0.5 flex cursor-pointer items-center rounded-md px-2 py-1 text-sm select-none",
         active
           ? "bg-foreground/10 text-foreground"
@@ -108,6 +109,7 @@ function RailNew({
         disabled={disabled}
         onClick={onClick}
         className={cn(
+          "outline-none focus-visible:focus-ring",
           "flex w-full items-center gap-2 rounded-md px-2 py-1 text-sm",
           "text-muted-foreground hover:bg-muted hover:text-foreground",
         )}

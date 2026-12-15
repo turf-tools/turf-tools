@@ -19,8 +19,7 @@ const buttonVariants = cva("group/button btn", {
         "bg-secondary text-secondary-foreground hover:bg-secondary/80 aria-expanded:bg-secondary aria-expanded:text-secondary-foreground",
       ghost:
         "hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50",
-      destructive:
-        "bg-destructive-tint text-destructive hover:bg-destructive-tint-hover focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40",
+      destructive: "bg-destructive-tint text-destructive hover:bg-destructive-tint-hover",
       link: "text-primary hover:text-primary/80",
     },
     size: {

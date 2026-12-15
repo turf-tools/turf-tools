@@ -514,12 +514,7 @@ function SaveAsDialog({
           className="flex flex-col gap-4"
         >
           <div className="flex flex-col gap-1.5">
-            <Input
-              autoFocus
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              disabled={pending}
-            />
+            <Input value={name} onChange={(e) => setName(e.target.value)} disabled={pending} />
           </div>
           <DialogError error={error} />
           <div className="mt-2 flex justify-end gap-2">
@@ -569,12 +564,7 @@ function RenameDialog({
           className="flex flex-col gap-4"
         >
           <div className="flex flex-col gap-1.5 mt-3">
-            <Input
-              autoFocus
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              disabled={pending}
-            />
+            <Input value={name} onChange={(e) => setName(e.target.value)} disabled={pending} />
           </div>
           <DialogError error={error} />
           <div className="mt-2 flex justify-end gap-2">

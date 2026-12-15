@@ -763,6 +763,7 @@ function FieldsCard({
               }}
               onMouseDown={(e) => e.preventDefault()}
               className={cn(
+                "outline-none focus-visible:focus-ring",
                 // min-h keeps rows a consistent height whether or not the
                 // coverage bar wraps below a long label.
                 "flex min-h-10 flex-col justify-center gap-1 rounded-md px-1.5 py-1 text-left hover:bg-muted",
@@ -1111,7 +1112,6 @@ function UpdateDialog({
                 setSources(next);
               }}
               disabled={pending}
-              autoFocus
               base={base}
             />
           ) : (
@@ -1194,6 +1194,7 @@ function ChoiceButtons<T extends string>({
           onClick={() => onChange(o.value)}
           disabled={disabled}
           className={cn(
+            "outline-none focus-visible:focus-ring",
             "rounded-md border border-border px-2.5 py-1 text-sm disabled:cursor-not-allowed enabled:active:translate-y-px",
             value === o.value ? "bg-foreground/10" : "bg-background enabled:hover:bg-muted",
           )}

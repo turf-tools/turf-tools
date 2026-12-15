@@ -820,7 +820,6 @@ function CreateCampaignDialog({
           <div className="flex flex-col gap-1.5">
             <label className="text-sm text-muted-foreground">Name</label>
             <Input
-              autoFocus
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Enter a name..."
@@ -898,12 +897,7 @@ function SaveAsDialog({
           className="flex flex-col gap-4"
         >
           <div className="flex flex-col gap-1.5">
-            <Input
-              autoFocus
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              disabled={pending}
-            />
+            <Input value={name} onChange={(e) => setName(e.target.value)} disabled={pending} />
           </div>
           <DialogError error={error} />
           <div className="mt-2 flex justify-end gap-2">
@@ -953,12 +947,7 @@ function RenameDialog({
           className="flex flex-col gap-4"
         >
           <div className="flex flex-col gap-1.5 mt-3">
-            <Input
-              autoFocus
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              disabled={pending}
-            />
+            <Input value={name} onChange={(e) => setName(e.target.value)} disabled={pending} />
           </div>
           <DialogError error={error} />
           <div className="mt-2 flex justify-end gap-2">

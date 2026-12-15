@@ -383,7 +383,7 @@ function EnumPicker({
               className={cn(
                 CHIP_ICON_SLOT,
                 "opacity-50 outline-none hover:opacity-100",
-                "focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring/50",
+                "focus-visible:opacity-100 focus-visible:focus-ring",
                 // A 3px target around the icon, past the slot without moving it.
                 "relative after:absolute after:-inset-px after:content-['']",
               )}
@@ -1172,8 +1172,9 @@ function VotingHistoryDetailEditor({
         </RadioToggle>
         <span className="text-muted-foreground">of:</span>
       </div>
-      {/* Six rows exactly: h-7 options with gap-1.5 between them. */}
-      <div className="flex max-h-[calc(6*1.75rem+5*0.375rem)] flex-col gap-1.5 overflow-y-auto">
+      {/* Six rows exactly: h-7 options with gap-1.5 between them, plus the
+          padding that keeps the scroll edge from clipping focus rings. */}
+      <div className="-m-0.5 flex max-h-[calc(6*1.75rem+5*0.375rem+4px)] flex-col gap-1.5 overflow-y-auto p-0.5">
         {stale.map((v) => option(v, v))}
         {rows.map((r) => option(r.election, r.label))}
       </div>

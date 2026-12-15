@@ -1,7 +1,6 @@
 import { Icon } from "~/components/icon";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
-import { useReturnFocus } from "~/lib/popup-focus";
 import { cn } from "~/lib/utils";
 
 // Soft-blocks click-outside dismiss once someone has interacted with a dialog
@@ -45,16 +44,6 @@ function DialogContent({ className, children, ...props }: DialogPrimitive.Popup.
   const protectIfForm = () => {
     if (popupRef.current?.querySelector("form")) ctx?.setProtected(true);
   };
-  // Focus an enabled input if present so the user can start typing;
-  // otherwise focus the popup itself (outline-none so no ring). On close,
-  // focus returns to the trigger unless the dialog was opened with a
-  // pointer (`useReturnFocus`).
-  const returnFocus = useReturnFocus(
-    () =>
-      popupRef.current?.querySelector<HTMLElement>(
-        "input:not(:disabled), textarea:not(:disabled)",
-      ) ?? popupRef.current,
-  );
 
   return (
     <DialogPrimitive.Portal>
@@ -71,8 +60,15 @@ function DialogContent({ className, children, ...props }: DialogPrimitive.Popup.
         // The Enter handler below makes the keyless popup still
         // dismissable without auto-focusing a button — keyboard-opened
         // dialogs would otherwise show a :focus-visible ring on Cancel.
-        initialFocus={returnFocus.initialFocus}
-        finalFocus={returnFocus.finalFocus}
+        // Focus an enabled input if present so the user can start typing;
+        // otherwise focus the popup itself (outline-none so no ring). Don't
+        // put `autoFocus` on inputs in here: it moves focus during mount,
+        // before base-ui records the opener, so focus can't return to it.
+        initialFocus={() =>
+          popupRef.current?.querySelector<HTMLElement>(
+            "input:not(:disabled), textarea:not(:disabled)",
+          ) ?? popupRef.current
+        }
         onPointerDownCapture={protectIfForm}
         onKeyDownCapture={protectIfForm}
         // Default Enter clicks the first DialogClose (Cancel/Ok), so
@@ -140,7 +136,7 @@ function DialogCloseX() {
       className={cn(
         "absolute top-3 right-3 flex size-7 items-center justify-center rounded-md",
         "text-foreground hover:bg-muted",
-        "outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+        "outline-none focus-visible:focus-ring",
       )}
     >
       <Icon name="x" className="size-4 [stroke-width:2.5]" />

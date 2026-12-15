@@ -214,12 +214,7 @@ export function RenameDatasetDialog({
           className="flex flex-col gap-4"
         >
           <div className="flex flex-col gap-1.5 mt-3">
-            <Input
-              autoFocus
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              disabled={pending}
-            />
+            <Input value={name} onChange={(e) => setName(e.target.value)} disabled={pending} />
           </div>
           <DialogError error={error} />
           <div className="mt-2 flex justify-end gap-2">
@@ -346,7 +341,6 @@ function CreateDatasetDialog({
           <div className="flex flex-col gap-1.5">
             <label className="text-sm text-muted-foreground">Name</label>
             <Input
-              autoFocus
               value={name}
               onChange={(e) => {
                 setError(null);
@@ -415,6 +409,7 @@ function CreateDatasetDialog({
                           }}
                           disabled={pending}
                           className={cn(
+                            "outline-none focus-visible:focus-ring",
                             "rounded-md border border-border px-2.5 py-1 text-sm disabled:cursor-not-allowed active:translate-y-px",
                             sel ? "bg-foreground/10" : "bg-background hover:bg-muted",
                           )}
@@ -461,17 +456,15 @@ export function SourceInputs({
   sources,
   onChange,
   disabled,
-  autoFocus,
   base = null,
 }: {
   importer: ImporterSpec;
   sources: Record<string, string>;
   onChange: (sources: Record<string, string>) => void;
   disabled: boolean;
-  autoFocus?: boolean;
   base?: number | null;
 }) {
-  return importer.sources.map((source, i) => (
+  return importer.sources.map((source) => (
     <div key={source.key} className="flex flex-col gap-1.5">
       <label className="text-sm text-muted-foreground">
         {source.label}
@@ -480,7 +473,6 @@ export function SourceInputs({
         )}
       </label>
       <Input
-        autoFocus={autoFocus && i === 0}
         value={sources[source.key] ?? ""}
         onChange={(e) => onChange({ ...sources, [source.key]: e.target.value })}
         placeholder="https://..."

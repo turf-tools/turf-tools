@@ -802,7 +802,7 @@ function ResultsIndex() {
                       type="button"
                       aria-label="Clear zone selection"
                       onClick={clear}
-                      className="text-muted-foreground hover:text-foreground"
+                      className="text-muted-foreground hover:text-foreground outline-none focus-visible:focus-ring"
                     >
                       <Icon name="x" className="size-3.5" />
                     </button>

@@ -465,12 +465,7 @@ function RenameDialog({
           className="flex flex-col gap-4"
         >
           <div className="flex flex-col gap-1.5 mt-3">
-            <Input
-              autoFocus
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              disabled={pending}
-            />
+            <Input value={name} onChange={(e) => setName(e.target.value)} disabled={pending} />
           </div>
           <DialogError error={error} />
           <div className="mt-2 flex justify-end gap-2">
@@ -531,7 +526,6 @@ function CreateZoneGroupDialog({
           <div className="flex flex-col gap-1.5">
             <label className="text-sm text-muted-foreground">Name</label>
             <Input
-              autoFocus
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Enter a name..."
@@ -550,6 +544,7 @@ function CreateZoneGroupDialog({
                     onClick={() => setKeyGroup(kg.value)}
                     disabled={pending}
                     className={cn(
+                      "outline-none focus-visible:focus-ring",
                       "rounded-md border border-border px-2.5 py-1 text-sm disabled:cursor-not-allowed active:translate-y-px",
                       selected ? "bg-foreground/10" : "bg-background hover:bg-muted",
                     )}
@@ -612,12 +607,7 @@ function SaveAsDialog({
           className="flex flex-col gap-4"
         >
           <div className="flex flex-col gap-1.5">
-            <Input
-              autoFocus
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              disabled={pending}
-            />
+            <Input value={name} onChange={(e) => setName(e.target.value)} disabled={pending} />
           </div>
           <DialogError error={error} />
           <div className="mt-2 flex justify-end gap-2">
