@@ -214,8 +214,8 @@ def _create_or_replace_s3_secret(conn: duckdb.DuckDBPyConnection, settings: Sett
     """
     cfg = settings.storage
     if cfg.endpoint_url:
-        parsed = urlparse(cfg.endpoint_url if "//" in cfg.endpoint_url else f"//{cfg.endpoint_url}")
-        host = parsed.netloc or parsed.path
+        parsed = urlparse(cfg.endpoint)
+        host = parsed.netloc
         use_ssl = "true" if parsed.scheme != "http" else "false"
         conn.execute(
             "CREATE OR REPLACE SECRET s3_secret ("

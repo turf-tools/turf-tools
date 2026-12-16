@@ -1,6 +1,4 @@
 import os
-import tempfile
-from pathlib import Path
 
 from pydantic import Field
 from pydantic_settings import BaseSettings
@@ -31,12 +29,6 @@ def _default_keep_import_intermediates() -> bool:
     return os.environ.get("NODE_ENV") != "production"
 
 
-def _default_import_uploads_dir() -> str:
-    """Stage under the process temp dir so abandoned uploads can be reaped by
-    the OS; the import job still deletes each tree once it finishes with it."""
-    return str(Path(tempfile.gettempdir()) / "turf-tools-import-uploads")
-
-
 class StorageConfig(BaseSettings):
     """S3-compatible object storage for the deployment.
 
@@ -51,8 +43,16 @@ class StorageConfig(BaseSettings):
     secret_access_key: str = ""
     bucket: str = ""
     region: str = "auto"
-    # DuckDB addressing style: `path`, or `vhost` for providers that require it.
+    # Addressing style: `path`, or `vhost` for providers that require it.
     url_style: str = "path"
+
+    @property
+    def endpoint(self) -> str:
+        """`endpoint_url` as a full URL, `https://` when it's a bare hostname; empty
+        when unset, meaning AWS itself, reached through its own credential chain."""
+        if not self.endpoint_url or "//" in self.endpoint_url:
+            return self.endpoint_url
+        return f"https://{self.endpoint_url}"
 
 
 class Settings(BaseSettings):
@@ -121,14 +121,6 @@ class Settings(BaseSettings):
     osmium_binary: str = Field(
         default="osmium",
         description="Path to the osmium-tool CLI used for OSM building extraction.",
-    )
-    import_uploads_dir: str = Field(
-        default_factory=_default_import_uploads_dir,
-        description=(
-            "Directory for voter-file uploads staged by POST /import-uploads. "
-            "Defaults to a subdirectory of the process temp dir so abandoned "
-            "uploads are eligible for OS cleanup."
-        ),
     )
 
     quickwit_batch_size: int = Field(

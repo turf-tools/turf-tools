@@ -6,7 +6,8 @@ import type { ImportFilter } from "@turf-tools/db/schema";
 export type ImporterSource = {
   key: string;
   label: string;
-  description: string;
+  // The extensions the importer reads for this file: ".csv", ".zip".
+  formats: string[];
   required: boolean;
   onUpdate: "replace" | "keep" | "add";
 };
@@ -42,6 +43,27 @@ export function importFilterLabel(
   return `${field?.label ?? filter.column} ${filter.values.join(", ")}`;
 }
 
+// ".zip", ".csv or .zip", ".txt, .csv, or .parquet".
+function formatList(formats: ReadonlyArray<string>): string {
+  if (formats.length <= 2) return formats.join(" or ");
+  return `${formats.slice(0, -1).join(", ")}, or ${formats.at(-1)}`;
+}
+
+// The help under a source's input.
+export function sourceHelp(source: ImporterSource): string {
+  return `Enter the URL of a ${formatList(source.formats)} file or upload it`;
+}
+
+// Why a picked file can't be this source, or null when its extension is one the
+// importer reads.
+export function fileFormatError(source: ImporterSource, filename: string): string | null {
+  const dot = filename.lastIndexOf(".");
+  const extension = dot > 0 ? filename.slice(dot).toLowerCase() : "";
+  return source.formats.includes(extension)
+    ? null
+    : `The file “${filename}” isn't a ${formatList(source.formats)}.`;
+}
+
 // Trimmed, non-empty entries only, so an untouched optional input isn't sent.
 export function cleanSources(sources: Record<string, string>): Record<string, string> {
   return Object.fromEntries(
@@ -51,10 +73,27 @@ export function cleanSources(sources: Record<string, string>): Record<string, st
   );
 }
 
-// A source as shown to people: a link without its query string, where a
-// presigned link carries its signature (mirrors the data side's
-// `redact_source`), or a path as written.
+// A file uploaded through the import form, as a source: `upload:<id>/<filename>`.
+// The id finds the file among the importing org's uploads; the filename is
+// only for showing it.
+const UPLOAD_SOURCE = /^upload:([0-9a-f-]{36})\/([^/\\]+)$/i;
+
+export function uploadSource(uploadId: string, filename: string): string {
+  return `upload:${uploadId}/${filename}`;
+}
+
+export function parseUploadSource(source: string): { uploadId: string; filename: string } | null {
+  const match = UPLOAD_SOURCE.exec(source.trim());
+  if (!match || match[2] === "." || match[2] === "..") return null;
+  return { uploadId: match[1]!, filename: match[2]! };
+}
+
+// A source as shown to people: an uploaded file by its name, a link without its
+// query string, where a presigned link carries its signature (mirrors the data
+// side's `redact_source`), or a path as written.
 export function displaySource(source: string): string {
+  const upload = parseUploadSource(source);
+  if (upload) return upload.filename;
   try {
     const url = new URL(source);
     return url.protocol === "http:" || url.protocol === "https:"
@@ -65,79 +104,31 @@ export function displaySource(source: string): string {
   }
 }
 
-// An http(s) link, or a path on the data server (mirrors the data side's
-// `is_readable_source`). Other URL schemes (s3://, …) are refused: the server
-// holds no credentials for them.
+// An uploaded file, an http(s) link, or a path on the data server (the data
+// side's `is_readable_source`, plus uploads, which the import job turns into
+// one of those). Other URL schemes (s3://, …) are refused: the server holds no
+// credentials for them.
 export function isReadableSource(source: string): boolean {
+  if (parseUploadSource(source)) return true;
   const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(source.trim())?.[1]?.toLowerCase();
   return scheme === undefined || scheme === "http" || scheme === "https";
 }
 
 // Whether the sources can be imported. `base` is the version an Update builds
 // on (null on a first import), which lets `keep` and `add` sources stay blank;
-// a picked file counts as supplied. At least one source must be supplied either
-// way.
+// at least one source must be supplied either way.
 export function sourcesComplete(
   importer: ImporterSpec,
   sources: Record<string, string>,
   base: number | null,
-  files: Record<string, File | null> = {},
 ): boolean {
-  const supplied = (s: ImporterSource) =>
-    files[s.key] != null || (sources[s.key] ?? "").trim().length > 0;
+  const supplied = (s: ImporterSource) => (sources[s.key] ?? "").trim().length > 0;
   return (
     importer.sources.some(supplied) &&
     importer.sources.every(
       (s) => !s.required || supplied(s) || (base != null && s.onUpdate !== "replace"),
     )
   );
-}
-
-// Upload any picked files to the data service, then merge with pasted URLs.
-// Returns the source map the create/update RPCs expect (paths and links).
-export async function resolveImportSources(
-  orgSlug: string,
-  importer: ImporterSpec,
-  sources: Record<string, string>,
-  files: Record<string, File | null>,
-): Promise<Record<string, string>> {
-  const out: Record<string, string> = {};
-  for (const spec of importer.sources) {
-    const file = files[spec.key];
-    if (file) {
-      out[spec.key] = await uploadImportSource(orgSlug, file);
-      continue;
-    }
-    const value = (sources[spec.key] ?? "").trim();
-    if (value) out[spec.key] = value;
-  }
-  return out;
-}
-
-async function uploadImportSource(orgSlug: string, file: File): Promise<string> {
-  const params = new URLSearchParams({ filename: file.name });
-  const res = await fetch(`/api/web/${encodeURIComponent(orgSlug)}/import-upload?${params}`, {
-    method: "POST",
-    body: file,
-    headers: { "Content-Type": "application/octet-stream" },
-  });
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(text || `Upload failed (${res.status})`);
-  }
-  const json = (await res.json()) as { path?: string };
-  if (!json.path) throw new Error("Upload failed: no path returned.");
-  return json.path;
-}
-
-// Display form for a stored source: basename for local uploads, otherwise the
-// raw string (URL or typed path).
-export function sourceDisplay(source: string): string {
-  const trimmed = source.trim();
-  if (!trimmed) return trimmed;
-  if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed)) return trimmed;
-  const parts = trimmed.split(/[/\\]/);
-  return parts[parts.length - 1] || trimmed;
 }
 
 // The version an Update builds on: the latest ready, unarchived one, when the

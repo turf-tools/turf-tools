@@ -42,11 +42,11 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "~
 import { formatDateTime, formatDuration } from "~/lib/format";
 import {
   builtOnLabel,
+  cleanSources,
   displaySource,
   findImporter,
   importerLabel,
   importFilterLabel,
-  resolveImportSources,
   sourcesComplete,
   updateBase,
 } from "~/lib/importers";
@@ -60,6 +60,7 @@ import {
 } from "~/lib/queries/custom-fields";
 import { datasetsListQuery } from "~/lib/queries/datasets";
 import { importersQuery } from "~/lib/queries/importers";
+import { useSourceUploads } from "~/lib/source-uploads";
 import { DEFAULT_DISPLAY_TIMEZONE } from "~/lib/timezones";
 import { useDeferredRadioDropdown } from "~/lib/use-deferred-radio-dropdown";
 import { cn } from "~/lib/utils";
@@ -1047,31 +1048,31 @@ function UpdateDialog({
   hasReadyVersion: boolean;
   onUpdated: () => void;
 }) {
-  const { orgSlug } = Route.useParams();
   const { data: importers } = useSuspenseQuery(importersQuery());
   const spec = findImporter(importers, importer);
   const base = updateBase(spec, versions);
   const filterLabel = importFilterLabel(spec, importFilter);
+  const { orgSlug } = Route.useParams();
   const [sources, setSources] = useState<Record<string, string>>({});
-  const [files, setFiles] = useState<Record<string, File | null>>({});
   const [error, setError] = useState<string | null>(null);
+  const uploads = useSourceUploads(orgSlug, (key, value) => {
+    setError(null);
+    setSources((all) => ({ ...all, [key]: value }));
+  });
 
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open) {
       setSources({});
-      setFiles({});
       setError(null);
     }
   }
 
   const update = useMutation({
-    mutationFn: async () => {
-      const resolved = await resolveImportSources(orgSlug, spec!, sources, files);
-      return client.datasets.update({ datasetId, sources: resolved });
-    },
+    mutationFn: () => client.datasets.update({ datasetId, sources: cleanSources(sources) }),
     onSuccess: () => {
+      uploads.release();
       onUpdated();
       onOpenChange(false);
     },
@@ -1079,10 +1080,16 @@ function UpdateDialog({
   });
 
   const pending = update.isPending;
-  const valid = spec != null && sourcesComplete(spec, sources, base, files);
+  const valid = spec != null && sourcesComplete(spec, sources, base) && !uploads.busy;
+
+  // Closing without importing (Cancel, Esc) drops the form's uploads.
+  const handleOpenChange = (next: boolean) => {
+    if (!next) uploads.discard();
+    onOpenChange(next);
+  };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent>
         <DialogTitle>{hasReadyVersion ? "Update dataset" : "Import dataset"}</DialogTitle>
         <DialogDescription>
@@ -1113,15 +1120,11 @@ function UpdateDialog({
             <SourceInputs
               importer={spec}
               sources={sources}
-              files={files}
-              onSourcesChange={(next) => {
+              onChange={(next) => {
                 setError(null);
                 setSources(next);
               }}
-              onFilesChange={(next) => {
-                setError(null);
-                setFiles(next);
-              }}
+              uploads={uploads}
               disabled={pending}
               base={base}
             />

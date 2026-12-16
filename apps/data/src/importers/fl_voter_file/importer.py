@@ -38,12 +38,12 @@ class FlVoterFileImporter:
         SourceSpec(
             key="detail",
             label="Voter detail",
-            description="Upload or URL of a .zip file",
+            formats=(".zip",),
         ),
         SourceSpec(
             key="history",
             label="Voter history",
-            description="Upload or URL of a .zip file",
+            formats=(".zip",),
             required=False,
         ),
     )

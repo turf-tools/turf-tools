@@ -110,9 +110,13 @@ REDACTED = "Redacted"
 _REJECTS_SCAN, _REJECTS = "il_rejects_scan", "il_rejects"
 
 
+# The voter file's formats by extension.
+FORMATS: dict[str, SourceFormat] = {".txt": "text", ".csv": "text", ".zip": "zip"}
+
+
 def source_format(source: str) -> SourceFormat | None:
     """A source's format by extension. None if unsupported."""
-    return {".txt": "text", ".csv": "text", ".zip": "zip"}.get(source_extension(source))
+    return FORMATS.get(source_extension(source))
 
 
 def read_voter_file(source: str, table_fqn: str, conn: duckdb.DuckDBPyConnection) -> None:

@@ -22,7 +22,14 @@ from src.importers.base import (
     redact_source,
 )
 from src.importers.carry import carry_forward
-from src.importers.ga_voter_file.decode import GA_LAYOUT, create_empty_history, read_history, source_format
+from src.importers.ga_voter_file.decode import (
+    GA_LAYOUT,
+    HISTORY_FORMATS,
+    VOTER_LIST_FORMATS,
+    create_empty_history,
+    read_history,
+    source_format,
+)
 from src.importers.ga_voter_file.manifest import GA_MANIFEST
 from src.importers.ga_voter_file.transform import (
     ga_last_party_query,
@@ -53,14 +60,14 @@ class GaVoterFileImporter:
         SourceSpec(
             key="file",
             label="Voter list",
-            description="Upload or URL of a .csv or .parquet file",
+            formats=tuple(VOTER_LIST_FORMATS),
             on_update="keep",
             table="persons_raw",
         ),
         SourceSpec(
             key="history",
             label="Voter history",
-            description="URL of a .csv or .zip file",
+            formats=HISTORY_FORMATS,
             required=False,
             on_update="add",
             table="voting_history_raw",

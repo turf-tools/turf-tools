@@ -24,7 +24,7 @@ from src.importers.base import (
     redact_source,
 )
 from src.importers.history import VOTING_HISTORY_TYPE
-from src.importers.ny_voter_file.decode import NOT_PURGED, NY_LAYOUT, decode_raw_to_table, source_format
+from src.importers.ny_voter_file.decode import FORMATS, NOT_PURGED, NY_LAYOUT, decode_raw_to_table, source_format
 from src.importers.ny_voter_file.manifest import NY_MANIFEST
 from src.importers.ny_voter_file.transform import ny_sboe_transformation_query
 from src.importers.ny_voter_file.voting_history import parse_voting_history
@@ -71,7 +71,7 @@ class NyVoterFileImporter:
         SourceSpec(
             key="file",
             label="Voter file",
-            description="Upload or URL of a .txt, .csv, or .parquet file",
+            formats=tuple(FORMATS),
         ),
     )
     FILTERS = (

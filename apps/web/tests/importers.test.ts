@@ -1,12 +1,16 @@
 import { expect, test } from "vite-plus/test";
 import {
   builtOnLabel,
+  displaySource,
+  fileFormatError,
   type ImporterSpec,
   isReadableSource,
-  sourceDisplay,
+  parseUploadSource,
+  sourceHelp,
   sourcesComplete,
   updateBase,
   updateHint,
+  uploadSource,
 } from "../src/lib/importers";
 
 test("http(s) links and local paths are readable", () => {
@@ -15,6 +19,24 @@ test("http(s) links and local paths are readable", () => {
   expect(isReadableSource("/data/voters.parquet")).toBe(true);
   expect(isReadableSource("~/fixtures/voters.parquet")).toBe(true);
   expect(isReadableSource("")).toBe(true);
+});
+
+const UPLOAD_ID = "0b6e5c8e-3f1a-4c2d-9e8f-1a2b3c4d5e6f";
+
+test("uploaded files are readable sources shown by their name", () => {
+  const source = uploadSource(UPLOAD_ID, "NY voters.zip");
+  expect(source).toBe(`upload:${UPLOAD_ID}/NY voters.zip`);
+  expect(parseUploadSource(source)).toEqual({ uploadId: UPLOAD_ID, filename: "NY voters.zip" });
+  expect(isReadableSource(source)).toBe(true);
+  expect(displaySource(source)).toBe("NY voters.zip");
+});
+
+test("an upload source needs an upload id and a filename that isn't a path", () => {
+  expect(parseUploadSource("upload:not-an-id/voters.zip")).toBeNull();
+  expect(parseUploadSource(`upload:${UPLOAD_ID}/`)).toBeNull();
+  expect(parseUploadSource(`upload:${UPLOAD_ID}/../other/voters.zip`)).toBeNull();
+  expect(parseUploadSource(`upload:${UPLOAD_ID}/..`)).toBeNull();
+  expect(isReadableSource("upload:not-an-id/voters.zip")).toBe(false);
 });
 
 test("other URL schemes are not", () => {
@@ -27,8 +49,20 @@ const georgia: ImporterSpec = {
   label: "Georgia Voter File",
   filters: [],
   sources: [
-    { key: "file", label: "Voter file", description: "", required: true, onUpdate: "keep" },
-    { key: "history", label: "Voter history", description: "", required: false, onUpdate: "add" },
+    {
+      key: "file",
+      label: "Voter file",
+      formats: [".csv", ".parquet"],
+      required: true,
+      onUpdate: "keep",
+    },
+    {
+      key: "history",
+      label: "Voter history",
+      formats: [".csv", ".zip"],
+      required: false,
+      onUpdate: "add",
+    },
   ],
 };
 const florida: ImporterSpec = {
@@ -56,14 +90,6 @@ test("a kept source may stay blank only on an update, and something must be supp
   expect(sourcesComplete(florida, { history: "h.zip" }, 2)).toBe(false);
 });
 
-test("a picked file counts as a supplied source", () => {
-  expect(sourcesComplete(georgia, {}, null, { file: new File(["x"], "a.csv") })).toBe(true);
-  expect(sourcesComplete(georgia, {}, null, {})).toBe(false);
-  expect(
-    sourcesComplete(florida, { history: "h.zip" }, 2, { file: new File(["x"], "a.zip") }),
-  ).toBe(true);
-});
-
 test("a version built on another says what it took from it", () => {
   expect(builtOnLabel(georgia, { history: "h.csv" }, 3)).toBe(
     "Voter file from v3 unchanged and voter history from v3 with additions.",
@@ -85,9 +111,22 @@ test("update hints name the base version", () => {
   expect(updateHint(florida.sources[1]!, 3)).toBe(null);
 });
 
-test("sourceDisplay shows the basename for local uploads", () => {
-  expect(sourceDisplay("/app/import_uploads/abc/voters.csv")).toBe("voters.csv");
-  expect(sourceDisplay("https://example.com/path/voters.csv")).toBe(
-    "https://example.com/path/voters.csv",
+test("a source's help names the formats it reads", () => {
+  expect(sourceHelp(georgia.sources[0]!)).toBe(
+    "Enter the URL of a .csv or .parquet file or upload it",
   );
+  expect(sourceHelp({ ...georgia.sources[0]!, formats: [".zip"] })).toBe(
+    "Enter the URL of a .zip file or upload it",
+  );
+  expect(sourceHelp({ ...georgia.sources[0]!, formats: [".txt", ".csv", ".parquet"] })).toBe(
+    "Enter the URL of a .txt, .csv, or .parquet file or upload it",
+  );
+});
+
+test("a picked file must be one of the source's formats", () => {
+  const history = georgia.sources[1]!;
+  expect(fileFormatError(history, "history.ZIP")).toBeNull();
+  expect(fileFormatError(history, "history.csv")).toBeNull();
+  expect(fileFormatError(history, "photo.png")).toBe("The file “photo.png” isn't a .csv or .zip.");
+  expect(fileFormatError(history, "history")).toBe("The file “history” isn't a .csv or .zip.");
 });

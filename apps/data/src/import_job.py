@@ -23,7 +23,6 @@ from src.dags import aggregate, assembly, boundaries, geocode, matching, osm, qu
 from src.derived import compute_derived_metadata
 from src.duckdb import OPERATIONAL_PG_ALIAS, attach_operational_postgres, check_storage_writable, get_connection
 from src.import_progress import ImportProgress, JobLog, ProgressNodeHook
-from src.import_uploads import cleanup_staged_import_sources
 from src.importers.base import ImportFilter  # noqa: TC001 — pydantic resolves the payload annotation at runtime
 from src.importers.carry import carried_tables
 from src.importers.registry import get_importer
@@ -40,6 +39,7 @@ from src.tables import (
     reclaim_dropped_files,
     retained_tables,
 )
+from src.uploads import delete_uploads, name_uploads_in_error, resolve_upload_sources
 
 if TYPE_CHECKING:
     import duckdb
@@ -50,7 +50,8 @@ logger = logging.getLogger("uvicorn")
 
 class ImportDatasetVersionPayload(BaseModel):
     dataset_version_id: str
-    # Path or URL per file the importer reads, keyed by its `SOURCES` keys.
+    # Path, URL, or uploaded file (`upload:` source) per file the importer reads,
+    # keyed by its `SOURCES` keys.
     sources: dict[str, str]
     # Org that initiated the import — auto-activated onto the new version when it
     # has no active one.
@@ -194,10 +195,14 @@ def _run(payload: ImportDatasetVersionPayload, job_id: str) -> dict[str, Any]:
             if payload.base_version_number is not None
             else None
         )
-        persons_validated = importer.load(payload.sources, schema, conn, progress, payload.filter, base_schema)
-        # Sources are in DuckLake now — free staged upload bytes before the
-        # long geocode. `finally` repeats this for load failures / early exits.
-        cleanup_staged_import_sources(payload.sources, settings.import_uploads_dir)
+        sources = resolve_upload_sources(payload.sources, payload.organization_id, settings.storage)
+        try:
+            persons_validated = importer.load(sources, schema, conn, progress, payload.filter, base_schema)
+        except Exception as exc:
+            name_uploads_in_error(exc, payload.sources, sources)
+            raise
+        # The sources are in the lake now; uploaded files have served their purpose.
+        delete_uploads(payload.sources, payload.organization_id, settings.storage)
         decoded = conn.execute(f"SELECT count(*) FROM {persons_validated.fqn}").fetchone()
         log.write(f"Decoded {decoded[0]:,} people from source" if decoded else "Source decoded")
         if decoded is not None and decoded[0] == 0 and payload.filter is not None:
@@ -266,7 +271,9 @@ def _run(payload: ImportDatasetVersionPayload, job_id: str) -> dict[str, Any]:
             _prune_intermediates(conn, schema, retained_tables(manifest, carried_tables(importer)), log)
         return {"row_count": derived["rowCount"], "schema": schema}
     finally:
-        cleanup_staged_import_sources(payload.sources, settings.import_uploads_dir)
+        # A failed import doesn't keep its uploads either: importing again means
+        # uploading again.
+        delete_uploads(payload.sources, payload.organization_id, settings.storage)
         conn.close()
 
 

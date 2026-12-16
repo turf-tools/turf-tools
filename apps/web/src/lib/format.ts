@@ -42,6 +42,19 @@ export function formatDateTime(value: Date | string | null | undefined, timezone
   return `${formatDate(value, timezone)} ${formatTime(value, timezone)}`;
 }
 
+// "1.7 GB", "629 MB", "12 KB": a file size at a glance.
+export function formatBytes(bytes: number) {
+  const units = ["bytes", "KB", "MB", "GB"];
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1000 && unit < units.length - 1) {
+    value /= 1000;
+    unit++;
+  }
+  const digits = unit >= 3 && value < 10 ? 1 : 0;
+  return `${value.toFixed(digits)} ${units[unit]}`;
+}
+
 // "42s", "14m 3s", "1h 12m" — elapsed time at the precision that matters.
 export function formatDuration(ms: number) {
   const s = Math.max(0, Math.round(ms / 1000));
