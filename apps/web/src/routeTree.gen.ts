@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as BadgesRouteImport } from './routes/badges'
 import { Route as OrgSlugRouteRouteImport } from './routes/$orgSlug/route'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as OrgSlugIndexRouteImport } from './routes/$orgSlug/index'
@@ -57,6 +58,11 @@ import { Route as ApiWebOrgSlugBoundariesKeyGroupGeojsonRouteImport } from './ro
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BadgesRoute = BadgesRouteImport.update({
+  id: '/badges',
+  path: '/badges',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OrgSlugRouteRoute = OrgSlugRouteRouteImport.update({
@@ -289,6 +295,7 @@ const ApiWebOrgSlugBoundariesKeyGroupGeojsonRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/$orgSlug': typeof OrgSlugRouteRouteWithChildren
+  '/badges': typeof BadgesRoute
   '/login': typeof LoginRoute
   '/$orgSlug/campaigns': typeof OrgSlugCampaignsRouteRouteWithChildren
   '/$orgSlug/data': typeof OrgSlugDataRouteRouteWithChildren
@@ -334,6 +341,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/badges': typeof BadgesRoute
   '/login': typeof LoginRoute
   '/$orgSlug/account': typeof OrgSlugAccountRoute
   '/$orgSlug/lookup': typeof OrgSlugLookupRoute
@@ -376,6 +384,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/$orgSlug': typeof OrgSlugRouteRouteWithChildren
+  '/badges': typeof BadgesRoute
   '/login': typeof LoginRoute
   '/$orgSlug/campaigns': typeof OrgSlugCampaignsRouteRouteWithChildren
   '/$orgSlug/data': typeof OrgSlugDataRouteRouteWithChildren
@@ -424,6 +433,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/$orgSlug'
+    | '/badges'
     | '/login'
     | '/$orgSlug/campaigns'
     | '/$orgSlug/data'
@@ -469,6 +479,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/badges'
     | '/login'
     | '/$orgSlug/account'
     | '/$orgSlug/lookup'
@@ -510,6 +521,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/$orgSlug'
+    | '/badges'
     | '/login'
     | '/$orgSlug/campaigns'
     | '/$orgSlug/data'
@@ -557,6 +569,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   OrgSlugRouteRoute: typeof OrgSlugRouteRouteWithChildren
+  BadgesRoute: typeof BadgesRoute
   LoginRoute: typeof LoginRoute
   TCodeRoute: typeof TCodeRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
@@ -580,6 +593,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/badges': {
+      id: '/badges'
+      path: '/badges'
+      fullPath: '/badges'
+      preLoaderRoute: typeof BadgesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/$orgSlug': {
@@ -1004,6 +1024,7 @@ const OrgSlugRouteRouteWithChildren = OrgSlugRouteRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   OrgSlugRouteRoute: OrgSlugRouteRouteWithChildren,
+  BadgesRoute: BadgesRoute,
   LoginRoute: LoginRoute,
   TCodeRoute: TCodeRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,

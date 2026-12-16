@@ -32,7 +32,7 @@ export function UserBadge() {
           "flex size-8 items-center justify-center",
           "rounded-full bg-foreground",
           "text-xs font-medium text-background",
-          "outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+          "outline-none focus-visible:focus-ring",
         )}
         aria-label="Account menu"
       >

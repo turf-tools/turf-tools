@@ -21,7 +21,7 @@ from pydantic import BaseModel
 from src import postgres
 from src.dags import aggregate, assembly, boundaries, geocode, matching, osm, quickwit, tiger, topology
 from src.derived import compute_derived_metadata
-from src.duckdb import OPERATIONAL_PG_ALIAS, attach_operational_postgres, get_connection
+from src.duckdb import OPERATIONAL_PG_ALIAS, attach_operational_postgres, check_storage_writable, get_connection
 from src.import_progress import ImportProgress, JobLog, ProgressNodeHook
 from src.import_uploads import cleanup_staged_import_sources
 from src.importers.base import ImportFilter  # noqa: TC001 — pydantic resolves the payload annotation at runtime
@@ -131,6 +131,8 @@ def _run(payload: ImportDatasetVersionPayload, job_id: str) -> dict[str, Any]:
     settings = get_settings()
     conn = get_connection(settings)
     try:
+        # Before reading any source, so a storage failure can't be mistaken for one.
+        check_storage_writable(conn, settings)
         slug, version_number, importer_name = _resolve_version(conn, settings, payload.dataset_version_id)
         log = JobLog(conn, job_id)
         schema = dataset_version_schema(slug, version_number)

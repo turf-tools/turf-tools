@@ -36,14 +36,6 @@ function DialogTrigger({ ...props }: DialogPrimitive.Trigger.Props) {
   return <DialogPrimitive.Trigger {...props} />;
 }
 
-// Never refocus the trigger on close. base-ui's `finalFocus` only
-// knows the close-interaction type, not how the dialog was opened — so
-// a mouse-opened, keyboard-closed flow (Enter on Done) would otherwise
-// leave a visible :focus-visible ring on the trigger. Trade-off: pure
-// Tab-only users lose return-to-trigger after dialog close, which is
-// rare in this app vs the visual cost of stray rings.
-const FINAL_FOCUS_NONE = (): boolean => false;
-
 function DialogContent({ className, children, ...props }: DialogPrimitive.Popup.Props) {
   const ctx = useContext(DialogProtectContext);
   const popupRef = useRef<HTMLDivElement | null>(null);
@@ -65,17 +57,18 @@ function DialogContent({ className, children, ...props }: DialogPrimitive.Popup.
       <DialogPrimitive.Popup
         ref={popupRef}
         tabIndex={-1}
-        // Focus an enabled input if present so the user can start typing;
-        // otherwise focus the popup itself (outline-none so no ring).
         // The Enter handler below makes the keyless popup still
         // dismissable without auto-focusing a button — keyboard-opened
         // dialogs would otherwise show a :focus-visible ring on Cancel.
+        // Focus an enabled input if present so the user can start typing;
+        // otherwise focus the popup itself (outline-none so no ring). Don't
+        // put `autoFocus` on inputs in here: it moves focus during mount,
+        // before base-ui records the opener, so focus can't return to it.
         initialFocus={() =>
           popupRef.current?.querySelector<HTMLElement>(
             "input:not(:disabled), textarea:not(:disabled)",
           ) ?? popupRef.current
         }
-        finalFocus={FINAL_FOCUS_NONE}
         onPointerDownCapture={protectIfForm}
         onKeyDownCapture={protectIfForm}
         // Default Enter clicks the first DialogClose (Cancel/Ok), so
@@ -143,7 +136,7 @@ function DialogCloseX() {
       className={cn(
         "absolute top-3 right-3 flex size-7 items-center justify-center rounded-md",
         "text-foreground hover:bg-muted",
-        "outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+        "outline-none focus-visible:focus-ring",
       )}
     >
       <Icon name="x" className="size-4 [stroke-width:2.5]" />

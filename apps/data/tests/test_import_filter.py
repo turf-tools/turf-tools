@@ -8,8 +8,10 @@ from __future__ import annotations
 import pytest
 
 from src.importers.base import ImportFilter, InvalidImportFilterError
+from src.importers.fl_voter_file import FlVoterFileImporter
 from src.importers.ny_voter_file import NyVoterFileImporter
 from src.importers.ny_voter_file.transform import ny_sboe_transformation_query
+from src.importers.sql import filter_predicate
 
 
 class _Progress:
@@ -22,12 +24,20 @@ def test_no_filter_compiles_to_no_where() -> None:
 
 
 def test_filter_compiles_to_in_clause_with_quotes_escaped() -> None:
-    sql = ny_sboe_transformation_query("raw_t", ImportFilter(column="cd", values=["13", "1'4"]))
-    assert "WHERE raw.cd IN ('13', '1''4')" in sql
+    predicate = filter_predicate(ImportFilter(column="cd", values=["13", "1'4"]), NyVoterFileImporter.FILTERS)
+    assert predicate == "raw.cd IN ('13', '1''4')"
+    assert f"WHERE {predicate}" in ny_sboe_transformation_query("raw_t", predicate)
+
+
+def test_a_filter_with_an_expression_reads_through_it() -> None:
+    predicate = filter_predicate(
+        ImportFilter(column="residence_zipcode", values=["33101"]), FlVoterFileImporter.FILTERS
+    )
+    assert predicate == "left(raw.residence_zipcode, 5) IN ('33101')"
 
 
 def test_empty_values_means_no_filter() -> None:
-    assert "WHERE" not in ny_sboe_transformation_query("raw_t", ImportFilter(column="countycode", values=[]))
+    assert filter_predicate(ImportFilter(column="countycode", values=[]), NyVoterFileImporter.FILTERS) is None
 
 
 def test_unlisted_column_is_rejected_before_the_source_is_read() -> None:

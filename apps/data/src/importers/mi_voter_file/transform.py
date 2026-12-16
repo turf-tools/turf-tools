@@ -9,18 +9,12 @@ election's type comes from the state's election calendar (`_election_type_sql`).
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
 from src.importers.dedupe import one_record_per_id_sql
 from src.importers.history import VOTING_HISTORY_TYPE, one_vote_per_election_sql
 from src.importers.sql import case_from_map, where_sql
 
-if TYPE_CHECKING:
-    from src.importers.base import ImportFilter
-
-# County code → (county name, 5-digit Census county FIPS). The state numbers
-# its counties alphabetically, with St. Clair and St. Joseph filed as "Saint".
-# Names and FIPS from the Census Bureau's 2020 Michigan county list.
+# County code → (county name, 5-digit Census county FIPS). Names and FIPS from
+# the Census Bureau's 2020 Michigan county list.
 MI_COUNTIES: dict[str, tuple[str, str]] = {
     "01": ("Alcona", "26001"), "02": ("Alger", "26003"), "03": ("Allegan", "26005"), "04": ("Alpena", "26007"),
     "05": ("Antrim", "26009"), "06": ("Arenac", "26011"), "07": ("Baraga", "26013"), "08": ("Barry", "26015"),
@@ -65,10 +59,6 @@ MI_UOCAVA_STATUSES: dict[str, str] = {
 # Special primaries, which the calendar can't tell from special elections.
 MI_SPECIAL_PRIMARIES: tuple[str, ...] = ("2012-09-05", "2020-01-07", "2022-03-01", "2024-01-30")
 
-# Filter columns whose raw text isn't compared as-is: a ZIP may be ZIP+4, so
-# it's matched on its first five digits.
-FILTER_EXPRESSIONS: dict[str, str] = {"zip_code": "left(raw.zip_code, 5)"}
-
 
 def _election_type_sql(date: str) -> str:
     """SQL typing an election by its DATE on Michigan's calendar.
@@ -98,14 +88,14 @@ def _election_type_sql(date: str) -> str:
     END"""
 
 
-def _registration_sql(registration_table: str, filter: ImportFilter | None) -> str:
+def _registration_sql(registration_table: str, predicate: str | None) -> str:
     """The voter list with one record per voter, restricted to the import filter.
     A voter listed more than once keeps their latest registration."""
     deduped = one_record_per_id_sql(registration_table, "voter_identification_number", "r.registration_date DESC")
-    return f"SELECT * FROM {deduped} AS raw {where_sql(filter, FILTER_EXPRESSIONS)}"
+    return f"SELECT * FROM {deduped} AS raw {where_sql(predicate)}"
 
 
-def mi_votes_query(registration_table: str, history_table: str, filter: ImportFilter | None = None) -> str:
+def mi_votes_query(registration_table: str, history_table: str, predicate: str | None = None) -> str:
     """SQL reducing raw history to one vote per voter per election, restricted to
     the voters the filter keeps. Joined on voter ID alone: a history row's place
     columns repeat the voter's current jurisdiction."""
@@ -125,7 +115,7 @@ def mi_votes_query(registration_table: str, history_table: str, filter: ImportFi
         WHERE h.voter_identification_number IN (
             SELECT raw.voter_identification_number
             FROM {registration_table} AS raw
-            {where_sql(filter, FILTER_EXPRESSIONS)}
+            {where_sql(predicate)}
         )
     )
 """
@@ -135,7 +125,7 @@ def mi_votes_query(registration_table: str, history_table: str, filter: ImportFi
 def mi_transformation_query(
     registration_table: str,
     history_table: str,
-    filter: ImportFilter | None = None,
+    predicate: str | None = None,
 ) -> str:
     """SQL mapping the raw voter list, joined to the grouped history, to the
     Person schema.
@@ -144,8 +134,8 @@ def mi_transformation_query(
         registration_table: fully-qualified raw voter list (`persons_raw`).
         history_table: fully-qualified grouped history table, one
             `voting_history` per voter (`group_votes`).
-        filter: optional row filter on a raw voter-list column, the dataset's
-            fixed import slice.
+        predicate: the dataset's fixed import slice, a condition on the raw
+            table (`filter_predicate`); None keeps everyone.
     """
     county_fips = {code: fips for code, (_, fips) in MI_COUNTIES.items()}
     return f"""
@@ -197,6 +187,6 @@ SELECT
     raw.school_district_name AS school_district,
     raw.village_district_name AS village,
     coalesce(history.voting_history, CAST([] AS {VOTING_HISTORY_TYPE})) AS voting_history
-FROM ({_registration_sql(registration_table, filter)}) AS raw
+FROM ({_registration_sql(registration_table, predicate)}) AS raw
 LEFT JOIN {history_table} AS history ON history.voter_id = raw.voter_identification_number
 """

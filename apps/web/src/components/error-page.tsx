@@ -39,7 +39,10 @@ export function ErrorPage({ error }: ErrorComponentProps) {
           <div className="text-sm max-w-md text-muted-foreground mb-2">
             We've encountered an unexpected error. You can click below to email us the error
             message, and then reload the page. If you keep running into trouble, contact{" "}
-            <a className="underline" href="mailto:support@turf.tools">
+            <a
+              className="underline outline-none focus-visible:focus-ring"
+              href="mailto:support@turf.tools"
+            >
               support@turf.tools
             </a>
             .

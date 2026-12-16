@@ -33,24 +33,26 @@ function Choice<T extends string>({
   value,
   onChange,
 }: {
-  options: ReadonlyArray<{ value: T; label: string; disabled?: boolean }>;
+  options: ReadonlyArray<{ value: T; label: string; disabled?: boolean; title?: string }>;
   value: T;
   onChange: (next: T) => void;
 }) {
   return (
     <div className="flex gap-1.5">
+      {/* Disabled toggles ignore the pointer, so the tooltip goes on a wrapper. */}
       {options.map((o) => (
-        <Toggle
-          key={o.value}
-          size="sm"
-          variant="outline"
-          pressed={value === o.value}
-          disabled={o.disabled}
-          onPressedChange={() => onChange(o.value)}
-          className={CHIP}
-        >
-          {o.label}
-        </Toggle>
+        <span key={o.value} className="inline-flex" title={o.title}>
+          <Toggle
+            size="sm"
+            variant="outline"
+            pressed={value === o.value}
+            disabled={o.disabled}
+            onPressedChange={() => onChange(o.value)}
+            className={CHIP}
+          >
+            {o.label}
+          </Toggle>
+        </span>
       ))}
     </div>
   );
@@ -161,11 +163,9 @@ export function ExportDialog({
                 {counts == null
                   ? "\u00a0"
                   : rows === "people"
-                    ? `Exporting ${counts.people.toLocaleString()} people.`
-                    : `Exporting ${counts.households.toLocaleString()} households of ${counts.people.toLocaleString()} people.`}
-                {count != null && count > LARGE_EXPORT_ROWS
-                  ? " Large exports can take a moment to start."
-                  : null}
+                    ? `Exporting ${counts.people.toLocaleString()} people`
+                    : `Exporting ${counts.households.toLocaleString()} households`}
+                {count != null && count > LARGE_EXPORT_ROWS ? " (may be slow)" : null}
               </span>
             </Field>
             <Field label="Format">
@@ -173,16 +173,18 @@ export function ExportDialog({
                 options={[
                   { value: "csv", label: "CSV" },
                   { value: "parquet", label: "Parquet" },
-                  { value: "excel", label: "Excel", disabled: excelTooBig },
+                  {
+                    value: "excel",
+                    label: "Excel",
+                    disabled: excelTooBig,
+                    title: excelTooBig
+                      ? `Excel only supports ${EXCEL_MAX_ROWS.toLocaleString()} rows`
+                      : undefined,
+                  },
                 ]}
                 value={format}
                 onChange={setFormat}
               />
-              {excelTooBig ? (
-                <span className="text-muted-foreground italic">
-                  Excel only supports {EXCEL_MAX_ROWS.toLocaleString()} rows.
-                </span>
-              ) : null}
             </Field>
             <Field label={`Columns (${picked.length})`}>
               <div className="flex flex-wrap items-center gap-1.5">

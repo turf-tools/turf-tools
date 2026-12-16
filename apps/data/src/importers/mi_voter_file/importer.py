@@ -12,25 +12,24 @@ from __future__ import annotations
 import os
 from typing import TYPE_CHECKING
 
-import duckdb
 from src.importers.base import (
     FilterSpec,
     ImportFilter,
     SourceSpec,
-    SourceUnreadableError,
     check_import_inputs,
-    redact_source,
 )
 from src.importers.history import group_votes
 from src.importers.mi_voter_file.decode import create_empty_history, read_history, read_voter_list
 from src.importers.mi_voter_file.manifest import MI_MANIFEST
 from src.importers.mi_voter_file.transform import mi_transformation_query, mi_votes_query
+from src.importers.sql import filter_predicate
 from src.importers.validate import validated_persons
 from src.tables import ensure_schema, table_fqn
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping
+    from collections.abc import Mapping
 
+    import duckdb
     from src.importers.base import Manifest, Progress
     from src.models import TableRef
 
@@ -54,13 +53,12 @@ class MiVoterFileImporter:
         ),
     )
     FILTERS = (
-        FilterSpec(column="county_code", label="County"),
-        # By code: township names repeat across counties.
-        FilterSpec(column="jurisdiction_code", label="Jurisdiction"),
-        FilterSpec(column="us_congress_district_code", label="Congressional district"),
-        FilterSpec(column="state_senate_district_code", label="Senate district"),
-        FilterSpec(column="state_house_district_code", label="House district"),
-        FilterSpec(column="zip_code", label="ZIP code"),
+        FilterSpec(column="county_code", field="county_code"),
+        FilterSpec(column="jurisdiction_code", field="jurisdiction"),
+        FilterSpec(column="us_congress_district_code", field="congressional_district"),
+        FilterSpec(column="state_senate_district_code", field="senate_district"),
+        FilterSpec(column="state_house_district_code", field="house_district"),
+        FilterSpec(column="zip_code", field="zip5", expression="left(raw.zip_code, 5)"),
     )
     PROGRESS_STEPS = 4  # voter list, history, transform, validate
 
@@ -79,45 +77,30 @@ class MiVoterFileImporter:
         """Read the voter list (+ optional history) → transform → validate.
         Reports one progress step per stage (`PROGRESS_STEPS`)."""
         check_import_inputs(self, sources, filter)
+        predicate = filter_predicate(filter, self.FILTERS)
         ensure_schema(conn, schema)
         registration_fqn = table_fqn(schema, "persons_raw")
         history_fqn = table_fqn(schema, "voting_history_raw")
 
-        _read(read_voter_list, sources["file"], registration_fqn, conn)
+        read_voter_list(os.path.expanduser(sources["file"].strip()), registration_fqn, conn)
         progress.advance()
 
         history = sources.get("history", "").strip()
         if history:
-            _read(read_history, history, history_fqn, conn)
+            read_history(os.path.expanduser(history), history_fqn, conn)
         else:
             create_empty_history(history_fqn, conn)
         progress.advance()
 
         votes_fqn = table_fqn(schema, "voting_history_votes")
-        conn.execute(f"CREATE OR REPLACE TABLE {votes_fqn} AS {mi_votes_query(registration_fqn, history_fqn, filter)}")
+        votes_sql = mi_votes_query(registration_fqn, history_fqn, predicate)
+        conn.execute(f"CREATE OR REPLACE TABLE {votes_fqn} AS {votes_sql}")
         grouped_fqn = table_fqn(schema, "voting_history_grouped")
         group_votes(votes_fqn, grouped_fqn, conn)
-        query = mi_transformation_query(registration_fqn, grouped_fqn, filter)
+        query = mi_transformation_query(registration_fqn, grouped_fqn, predicate)
         conn.execute(f"CREATE OR REPLACE TABLE {table_fqn(schema, 'persons_validated')} AS {query}")
         progress.advance()
 
         persons_validated = validated_persons(schema, conn)
         progress.advance()
         return persons_validated
-
-
-def _read(
-    reader: Callable[[str, str, duckdb.DuckDBPyConnection], None],
-    source: str,
-    table_fqn: str,
-    conn: duckdb.DuckDBPyConnection,
-) -> None:
-    """Run a decode `reader` on `source`; a source that can't be read fails
-    with a message the admin can act on."""
-    source = os.path.expanduser(source.strip())
-    try:
-        reader(source, table_fqn, conn)
-    except (duckdb.Error, OSError) as exc:
-        raise SourceUnreadableError(
-            f"Could not read the import source {redact_source(source)!r}. Check that it exists and is reachable."
-        ) from exc

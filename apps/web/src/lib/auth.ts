@@ -23,6 +23,13 @@ function getTransport(): Transporter | null {
       host,
       port,
       secure: port === 465,
+      // Without this, a server that doesn't offer STARTTLS gets the password
+      // and the login link in plaintext.
+      requireTLS: port !== 465,
+      // A blocked port (some clouds block SMTP) fails in seconds instead of
+      // nodemailer's two-minute default.
+      connectionTimeout: 15_000,
+      greetingTimeout: 15_000,
       auth: process.env.SMTP_USER
         ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD }
         : undefined,
@@ -30,6 +37,11 @@ function getTransport(): Transporter | null {
   }
   return transporter;
 }
+
+// Requests whose login email failed to send, keyed by the per-request auth
+// context. BA catches errors thrown from sendVerificationOTP and reports
+// success, so the after-hook turns a recorded failure into an error response.
+const failedSends = new WeakSet<object>();
 
 export const auth = betterAuth({
   // "info" surfaces BA's config-validation + internal errors. Per-request
@@ -120,6 +132,12 @@ export const auth = betterAuth({
       }
     }),
     after: createAuthMiddleware(async (ctx) => {
+      if (ctx.path === "/email-otp/send-verification-otp" && failedSends.has(ctx.context)) {
+        throw new APIError("SERVICE_UNAVAILABLE", {
+          message: "Couldn't send the login email. Try again, or contact your administrator.",
+        });
+      }
+
       // Verify-outcome trace. Without this, server logs are silent on
       // success vs failure — exactly the visibility we need when
       // diagnosing scanner-burned-token failures.
@@ -148,7 +166,7 @@ export const auth = betterAuth({
       // burn it. Deployments behind JS-executing scanners set
       // AUTH_REQUIRE_LINK_CONFIRMATION so the verify fires on a click rather
       // than on mount — see routes/auth.email.$email.$code.tsx.
-      sendVerificationOTP: async ({ email, otp, type }) => {
+      sendVerificationOTP: async ({ email, otp, type }, ctx) => {
         // We only use the sign-in flow; other types (email-verification,
         // forget-password, change-email) aren't wired up.
         if (type !== "sign-in") return;
@@ -176,11 +194,12 @@ export const auth = betterAuth({
           console.log(`[auth] otp for ${to}: ${otp} (${verifyUrl})`);
           return;
         }
-        await transport.sendMail({
-          from,
-          to,
-          subject: "Log in to Turf Tools",
-          html: `<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; color: #333;">
+        await transport
+          .sendMail({
+            from,
+            to,
+            subject: "Log in to Turf Tools",
+            html: `<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; color: #333;">
   <br/>
   <h2 style="font-weight: 600;">Welcome to <i>Turf Tools</i></h2>
   <p style="font-size: 16px;">Click the button below to log in securely:</p>
@@ -195,7 +214,12 @@ export const auth = betterAuth({
 
   <p style="font-size: 16px; color: #888;">This link will expire in 1 hour.</p>
 </div>`,
-        });
+          })
+          .catch((err) => {
+            console.error("[auth] login email failed:", err);
+            if (!ctx) throw err;
+            failedSends.add(ctx.context);
+          });
       },
     }),
     // Writes cookies from programmatic auth.api.* calls (notably the sliding

@@ -214,12 +214,7 @@ export function RenameDatasetDialog({
           className="flex flex-col gap-4"
         >
           <div className="flex flex-col gap-1.5 mt-3">
-            <Input
-              autoFocus
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              disabled={pending}
-            />
+            <Input value={name} onChange={(e) => setName(e.target.value)} disabled={pending} />
           </div>
           <DialogError error={error} />
           <div className="mt-2 flex justify-end gap-2">
@@ -352,7 +347,6 @@ function CreateDatasetDialog({
           <div className="flex flex-col gap-1.5">
             <label className="text-sm font-medium">Name</label>
             <Input
-              autoFocus
               value={name}
               onChange={(e) => {
                 setError(null);
@@ -426,6 +420,7 @@ function CreateDatasetDialog({
                           }}
                           disabled={pending}
                           className={cn(
+                            "outline-none focus-visible:focus-ring",
                             "rounded-md border border-border px-2.5 py-1 text-sm disabled:cursor-not-allowed active:translate-y-px",
                             sel ? "bg-foreground/10" : "bg-background hover:bg-muted",
                           )}
@@ -475,7 +470,6 @@ export function SourceInputs({
   onSourcesChange,
   onFilesChange,
   disabled,
-  autoFocus,
   base = null,
 }: {
   importer: ImporterSpec;
@@ -484,10 +478,9 @@ export function SourceInputs({
   onSourcesChange: (sources: Record<string, string>) => void;
   onFilesChange: (files: Record<string, File | null>) => void;
   disabled: boolean;
-  autoFocus?: boolean;
   base?: number | null;
 }) {
-  return importer.sources.map((source, i) => {
+  return importer.sources.map((source) => {
     const file = files[source.key] ?? null;
     const hint = updateHint(source, base);
     return (
@@ -502,7 +495,6 @@ export function SourceInputs({
           <SourceFileButton
             file={file}
             disabled={disabled}
-            autoFocus={autoFocus && i === 0 && !file}
             onPick={(next) => {
               onFilesChange({ ...files, [source.key]: next });
               if (next) onSourcesChange({ ...sources, [source.key]: "" });
@@ -529,12 +521,10 @@ export function SourceInputs({
 function SourceFileButton({
   file,
   disabled,
-  autoFocus,
   onPick,
 }: {
   file: File | null;
   disabled: boolean;
-  autoFocus?: boolean;
   onPick: (file: File | null) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -554,7 +544,6 @@ function SourceFileButton({
         variant="outline"
         className="justify-start disabled:opacity-100"
         disabled={disabled}
-        autoFocus={autoFocus}
         onClick={() => inputRef.current?.click()}
       >
         <Icon name="upload" className="size-3.5 shrink-0" />

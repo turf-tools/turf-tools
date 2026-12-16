@@ -79,6 +79,7 @@ const Row = memo(function Row({
         }
       }}
       className={cn(
+        "outline-none focus-visible:focus-ring",
         "h-11 flex items-center gap-2 rounded-md border bg-card py-2 pr-2 pl-3 text-left",
         selected ? "border-foreground" : "border-border hover:border-muted-foreground",
       )}

@@ -15,7 +15,6 @@ import json
 import os
 from typing import TYPE_CHECKING
 
-import duckdb
 from src.importers.base import (
     FilterSpec,
     ImportFilter,
@@ -29,6 +28,7 @@ from src.importers.ny_voter_file.decode import NOT_PURGED, NY_LAYOUT, decode_raw
 from src.importers.ny_voter_file.manifest import NY_MANIFEST
 from src.importers.ny_voter_file.transform import ny_sboe_transformation_query
 from src.importers.ny_voter_file.voting_history import parse_voting_history
+from src.importers.sql import filter_predicate
 from src.importers.streams import check_source_exists
 from src.importers.tabular import csv_has_header, load_tabular_to_table
 from src.importers.validate import validated_persons
@@ -37,6 +37,7 @@ from src.tables import ensure_schema, table_fqn
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
+    import duckdb
     from src.importers.base import Manifest, Progress
     from src.models import TableRef
 
@@ -73,14 +74,12 @@ class NyVoterFileImporter:
             description="Upload or URL of a .txt, .csv, or .parquet file",
         ),
     )
-    # Geographic slices worth fixing a dataset to. Election district is left
-    # out: it's only unique within a county.
     FILTERS = (
-        FilterSpec(column="cd", label="Congressional district"),
-        FilterSpec(column="ad", label="Assembly district"),
-        FilterSpec(column="sd", label="Senate district"),
-        FilterSpec(column="countycode", label="County"),
-        FilterSpec(column="rzip5", label="ZIP code"),
+        FilterSpec(column="cd", field="congressional_district"),
+        FilterSpec(column="ad", field="assembly_district"),
+        FilterSpec(column="sd", field="senate_district"),
+        FilterSpec(column="countycode", field="county_code"),
+        FilterSpec(column="rzip5", field="zip5"),
     )
     PROGRESS_STEPS = 3  # decode, transform, parse+validate
 
@@ -100,15 +99,15 @@ class NyVoterFileImporter:
         Returns the `persons_validated` TableRef the shared pipeline reads from.
         Reports one progress step per stage (`PROGRESS_STEPS`)."""
         check_import_inputs(self, sources, filter)
+        predicate = filter_predicate(filter, self.FILTERS)
         source = sources["file"].strip()
         fmt = source_format(source)
         if fmt is None:
             raise SourceUnreadableError(
-                f"Unsupported file type for {redact_source(source)!r}: expected .txt, .csv, or .parquet."
+                f"{redact_source(source)!r} must be a .txt, .csv, or .parquet New York voter file."
             )
-        # Expand `~` and verify a local source exists up front, so a missing
-        # path fails with a clear message before any schema work. (`://` =
-        # object-storage key.)
+        # Expand `~` and check the source up front, so a missing path or a bad
+        # link fails with a clear message before any schema work.
         source = os.path.expanduser(source)
         check_source_exists(source)
         ensure_schema(conn, schema)
@@ -118,23 +117,16 @@ class NyVoterFileImporter:
 
         # 1. Source → persons_raw. The headerless layout gets the raw decode; a
         #    CSV-with-header or parquet is mapped by column name.
-        #    A remote source can't be checked up front the way a local path can,
-        #    so this is where a bad URL surfaces.
-        try:
-            if fmt == "txt" or (fmt == "csv" and not csv_has_header(source, NY_LAYOUT)):
-                decode_raw_to_table(source, raw_fqn, conn)
-            else:
-                load_tabular_to_table(source, fmt, raw_fqn, conn, NY_LAYOUT, NOT_PURGED)
-        except (duckdb.Error, OSError) as exc:
-            raise SourceUnreadableError(
-                f"Could not read the import source {redact_source(source)!r}. Check that it exists and is reachable."
-            ) from exc
+        if fmt == "txt" or (fmt == "csv" and not csv_has_header(source, NY_LAYOUT)):
+            decode_raw_to_table(source, raw_fqn, conn)
+        else:
+            load_tabular_to_table(source, fmt, raw_fqn, conn, NY_LAYOUT, NOT_PURGED)
         progress.advance()
 
         # 2. Transform to the canonical Person schema (raw New York codes → canonical
         #    labels, address assembly, etc.). `voter_history` rides through as a
         #    transient raw column for step 3.
-        query = ny_sboe_transformation_query(source_table=raw_fqn, filter=filter)
+        query = ny_sboe_transformation_query(source_table=raw_fqn, predicate=predicate)
         conn.execute(f"CREATE OR REPLACE TABLE {transformed_fqn} AS {query}")
         progress.advance()
 

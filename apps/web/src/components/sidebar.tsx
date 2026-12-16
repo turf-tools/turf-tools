@@ -38,6 +38,7 @@ export function Sidebar({ collapsed, onToggle, role, orgSlug }: SidebarProps) {
         type="button"
         onClick={onToggle}
         className={cn(
+          "outline-none focus-visible:focus-ring",
           // shrink-0: the nav lists can't compress below their rows, so
           // when height runs out this button is the only shrinkable item
           // — it squeezes (icon drifts toward the divider) before the
@@ -103,6 +104,7 @@ function NavLink({
       // is unaffected.
       onMouseDown={(e) => e.preventDefault()}
       className={cn(
+        "outline-none focus-visible:focus-ring",
         "flex h-9 items-center gap-3",
         "rounded-md px-2",
         "text-sm text-foreground",

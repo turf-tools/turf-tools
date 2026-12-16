@@ -51,6 +51,20 @@ export function cleanSources(sources: Record<string, string>): Record<string, st
   );
 }
 
+// A source as shown to people: a link without its query string, where a
+// presigned link carries its signature (mirrors the data side's
+// `redact_source`), or a path as written.
+export function displaySource(source: string): string {
+  try {
+    const url = new URL(source);
+    return url.protocol === "http:" || url.protocol === "https:"
+      ? `${url.origin}${url.pathname}`
+      : source;
+  } catch {
+    return source;
+  }
+}
+
 // An http(s) link, or a path on the data server (mirrors the data side's
 // `is_readable_source`). Other URL schemes (s3://, …) are refused: the server
 // holds no credentials for them.

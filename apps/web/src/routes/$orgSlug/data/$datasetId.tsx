@@ -42,11 +42,11 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "~
 import { formatDateTime, formatDuration } from "~/lib/format";
 import {
   builtOnLabel,
+  displaySource,
   findImporter,
   importerLabel,
   importFilterLabel,
   resolveImportSources,
-  sourceDisplay,
   sourcesComplete,
   updateBase,
 } from "~/lib/importers";
@@ -629,7 +629,8 @@ function DetailsDialog({
       : null;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      {/* Capped to the window; a long error scrolls inside its own box. */}
+      <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col">
         <DialogTitle>Details</DialogTitle>
         <DialogCloseX />
         <DialogDescription render={<div />} className="flex flex-col gap-2">
@@ -650,7 +651,7 @@ function DetailsDialog({
               {sources.map(([key, value], i) => (
                 <span key={key}>
                   {i === 0 ? null : i === sources.length - 1 ? " and " : ", "}
-                  {sourceDisplay(value)} (“
+                  {displaySource(value)} (“
                   {importer?.sources.find((s) => s.key === key)?.label ?? key}”)
                 </span>
               ))}
@@ -660,7 +661,7 @@ function DetailsDialog({
           {builtOn ? <p>{builtOn}</p> : null}
         </DialogDescription>
         {version?.status === "failed" ? (
-          <Callout tone="error" className="whitespace-pre-line">
+          <Callout tone="error" className="min-h-0 overflow-y-auto whitespace-pre-line">
             {version.error ?? "Failed, but no error message was recorded."}
           </Callout>
         ) : version?.status === "importing" ? (
@@ -762,6 +763,7 @@ function FieldsCard({
               }}
               onMouseDown={(e) => e.preventDefault()}
               className={cn(
+                "outline-none focus-visible:focus-ring",
                 // min-h keeps rows a consistent height whether or not the
                 // coverage bar wraps below a long label.
                 "flex min-h-10 flex-col justify-center gap-1 rounded-md px-1.5 py-1 text-left hover:bg-muted",
@@ -1121,7 +1123,6 @@ function UpdateDialog({
                 setFiles(next);
               }}
               disabled={pending}
-              autoFocus
               base={base}
             />
           ) : (
@@ -1204,6 +1205,7 @@ function ChoiceButtons<T extends string>({
           onClick={() => onChange(o.value)}
           disabled={disabled}
           className={cn(
+            "outline-none focus-visible:focus-ring",
             "rounded-md border border-border px-2.5 py-1 text-sm disabled:cursor-not-allowed enabled:active:translate-y-px",
             value === o.value ? "bg-foreground/10" : "bg-background enabled:hover:bg-muted",
           )}

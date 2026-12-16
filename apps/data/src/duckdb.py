@@ -240,6 +240,42 @@ def _sql_str(value: str) -> str:
     return value.replace("'", "''")
 
 
+class StorageUnwritableError(RuntimeError):
+    """The deployment's storage bucket refused or couldn't take a write."""
+
+
+# The object `check_storage_writable` writes, at the bucket root and outside
+# the lake prefixes. Every check overwrites it, so only one ever exists.
+WRITE_CHECK_KEY = ".turf-tools-write-check"
+
+
+def check_storage_writable(conn: duckdb.DuckDBPyConnection, settings: Settings) -> None:
+    """Write `WRITE_CHECK_KEY` to the deployment's bucket through `conn`, the
+    client the lake itself uses, so misconfigured storage fails an import up
+    front with a message naming the settings to check. No-op on local storage."""
+    bucket = settings.storage.bucket
+    if not bucket:
+        return
+    try:
+        conn.execute(f"COPY (SELECT 1 AS ok) TO 's3://{_sql_str(bucket)}/{WRITE_CHECK_KEY}' (FORMAT csv)")
+    except duckdb.HTTPException as exc:
+        if exc.status_code in (401, 403):
+            message = (
+                f"The storage bucket {bucket!r} refused a test write (HTTP {exc.status_code}). "
+                "Check STORAGE_ACCESS_KEY_ID and STORAGE_SECRET_ACCESS_KEY: "
+                "the key needs read and write access to the bucket."
+            )
+        elif exc.status_code == 404:
+            message = (
+                f"The storage bucket {bucket!r} wasn't found (HTTP 404). Check STORAGE_BUCKET and STORAGE_ENDPOINT_URL."
+            )
+        else:
+            message = f"The storage bucket {bucket!r} returned HTTP {exc.status_code} for a test write."
+        raise StorageUnwritableError(message) from exc
+    except duckdb.IOException as exc:
+        raise StorageUnwritableError(f"Couldn't write a test file to the storage bucket {bucket!r}: {exc}") from exc
+
+
 def s3_secret_expires(settings: Settings) -> bool:
     """Whether the S3 credentials are the expiring kind.
 

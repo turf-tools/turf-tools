@@ -527,7 +527,7 @@ function ScriptsDialog({
               key={script.scriptId}
               to="/$orgSlug/scripts/$scriptId"
               params={{ orgSlug, scriptId: script.scriptId }}
-              className="flex h-8 items-center gap-1.5 rounded-md border border-border pl-2 pr-2.5 text-sm hover:bg-muted"
+              className="flex h-8 items-center gap-1.5 rounded-md border border-border pl-2 pr-2.5 text-sm outline-none hover:bg-muted focus-visible:focus-ring"
             >
               <Icon name="clipboard-pen" className="size-3.5 shrink-0 text-muted-foreground" />
               <span className="truncate">{script.name}</span>
@@ -682,7 +682,6 @@ function CloneBody({
         <div className="flex flex-col gap-1.5">
           <label className="text-sm text-muted-foreground">Name</label>
           <Input
-            autoFocus
             value={name}
             onChange={(e) => setName(e.target.value)}
             disabled={clone.isPending}
@@ -734,7 +733,6 @@ function CreateBody({
         <div className="flex flex-col gap-1.5">
           <label className="text-sm text-muted-foreground">Name</label>
           <Input
-            autoFocus
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g. Candidate support"

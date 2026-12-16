@@ -46,7 +46,6 @@ MI_MANIFEST = Manifest(
                 key_group="mi_precincts",
                 key_group_label="Precincts",
             ),
-            FieldDef(column="jurisdiction", label="Jurisdiction", filter_kind="text-multi"),
             FieldDef(column="house_district", label="House District", filter_kind="text-multi"),
             FieldDef(column="senate_district", label="Senate District", filter_kind="text-multi"),
             FieldDef(column="congressional_district", label="Congressional District", filter_kind="text-multi"),
@@ -56,6 +55,7 @@ MI_MANIFEST = Manifest(
                 filter_kind="text-multi",
             ),
             FieldDef(column="school_district", label="School District", filter_kind="text-multi"),
+            FieldDef(column="jurisdiction", label="Jurisdiction", filter_kind="text-multi"),
             FieldDef(column="village", label="Village", filter_kind="text-multi"),
         ],
         [

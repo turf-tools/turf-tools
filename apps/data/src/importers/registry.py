@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 from src.importers.base import ImporterSpec, importer_spec
 from src.importers.fl_voter_file import FlVoterFileImporter
 from src.importers.ga_voter_file import GaVoterFileImporter
+from src.importers.il_voter_file import IlVoterFileImporter
 from src.importers.mi_voter_file import MiVoterFileImporter
 from src.importers.ny_voter_file import NyVoterFileImporter
 
@@ -23,6 +24,7 @@ IMPORTERS: dict[str, type[Importer]] = {
     FlVoterFileImporter.name: FlVoterFileImporter,
     GaVoterFileImporter.name: GaVoterFileImporter,
     MiVoterFileImporter.name: MiVoterFileImporter,
+    IlVoterFileImporter.name: IlVoterFileImporter,
 }
 
 

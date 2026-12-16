@@ -249,7 +249,7 @@ The actual coordinate-assignment step. Two paths, mutually exclusive
    OSM building by ZIP, or by location near the matched blockface when
    the ZIP finds nothing, and project its centroid onto the blockface
    (or use the OSM centroid directly when the projection clamps or the
-   building is inside a residential complex). The rank-based fallback
+   building is inside any `landuse=residential` area). The rank-based fallback
    partitions by `(tiger_line_id, side)` and orders by `(prefix,
 house_number, suffix, half_code)` so voters across multiple address ranges on
    the same physical TIGER line get distinct ranks, running from the end
@@ -266,7 +266,9 @@ house_number, suffix, half_code)` so voters across multiple address ranges on
 - `osm_matched` — TIGER blockface, with the OSM-projected fraction along
   it + 7 m perpendicular offset
 - `osm_complex` — OSM centroid used directly (no road projection), for
-  voters inside a `landuse=residential` polygon
+  voters inside any `landuse=residential` polygon. Mappers draw these at
+  every scale, from one housing complex to each city block, so this
+  covers ordinary blocks too.
 - `osm_off_segment` — OSM centroid used directly, for voters whose OSM
   building geometrically projects outside the matched TIGER blockface
   (TIGER's address range exceeds its physical line length). Avoids

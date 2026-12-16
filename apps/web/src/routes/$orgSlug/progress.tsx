@@ -166,7 +166,7 @@ function ProgressIndex() {
       {/* Results' card-table-beside-map construction; no map collapse
           here — this table never overflows horizontally. */}
       <div className="flex min-h-0 flex-1 gap-4">
-        <div className="flex min-h-0 shrink-0 flex-col overflow-hidden rounded-lg border border-border bg-card">
+        <div className="flex min-h-0 shrink-0 flex-col overflow-hidden rounded-lg border border-border bg-card max-w-full">
           <div className="min-h-0 flex-1 px-2 pt-2">
             <ProgressTable
               campaignFilter={campaign}
@@ -454,7 +454,7 @@ function ProgressMap({
                   type="button"
                   aria-label="Clear zone selection"
                   onClick={() => onSelectZone(null)}
-                  className="text-muted-foreground hover:text-foreground"
+                  className="text-muted-foreground hover:text-foreground outline-none focus-visible:focus-ring"
                 >
                   <Icon name="x" className="size-3.5" />
                 </button>

@@ -463,7 +463,7 @@ function GroupHeader({
       <p className="min-w-0 flex-1 text-muted-foreground leading-5">{group.name}</p>
       <button
         type="button"
-        className="flex shrink-0 items-center gap-1.5 text-muted-foreground leading-5"
+        className="flex shrink-0 items-center gap-1.5 text-muted-foreground leading-5 outline-none focus-visible:focus-ring"
         onClick={() => onShowZoneMap(group.rows[0]!)}
       >
         View map
@@ -670,6 +670,7 @@ function QrDialog({
                   setCopied(true);
                 }}
                 className={cn(
+                  "outline-none focus-visible:focus-ring",
                   "flex w-full items-center justify-center gap-2.5",
                   "rounded-lg border border-border bg-white py-2 shadow-inner dark:bg-transparent",
                 )}
@@ -1315,7 +1316,7 @@ function TurfCard({
             e.stopPropagation();
             setExpanded((prev) => !prev);
           }}
-          className="-ml-0.5 flex items-center"
+          className="-ml-0.5 flex items-center outline-none focus-visible:focus-ring"
         >
           <Icon
             name="chevron-down"

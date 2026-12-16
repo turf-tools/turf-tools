@@ -313,7 +313,9 @@ function ScriptEditor() {
       <div className="flex h-full gap-4">
         <div
           ref={stepsContainerRef}
-          className="flex w-[32rem] shrink-0 flex-col gap-3 overflow-y-auto"
+          // Inner padding the width of the focus ring, so the scroll edge
+          // doesn't clip it; the negative margin keeps the layout unchanged.
+          className="-m-0.5 flex w-[32rem] shrink-0 flex-col gap-3 overflow-y-auto p-0.5"
         >
           <div
             className={cn(
@@ -611,19 +613,16 @@ function GripHandle({
   disabled: boolean;
 }) {
   return (
-    <button
-      type="button"
+    <div
+      aria-hidden
       className={cn(
-        "cursor-grab touch-none text-muted-foreground/40 hover:text-muted-foreground shrink-0",
-        "disabled:pointer-events-none",
-        RAISED_WHEN_ENABLED,
+        "cursor-grab touch-none select-none text-muted-foreground/40 hover:text-muted-foreground shrink-0",
+        disabled ? "pointer-events-none" : "relative z-20",
       )}
       onPointerDown={(e) => dragControls?.start(e)}
-      aria-label="Drag to reorder"
-      disabled={disabled}
     >
       <Icon name="grip-vertical" className="size-3.5" />
-    </button>
+    </div>
   );
 }
 
@@ -967,7 +966,6 @@ function NewQuestionDialog({
           <div className="flex flex-col gap-1.5">
             <label className="text-sm text-muted-foreground">Name</label>
             <Input
-              autoFocus
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Candidate support"

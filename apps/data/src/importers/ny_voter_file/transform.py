@@ -12,13 +12,8 @@ which are filterable. There is no catch-all JSON blob.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
 from src.importers.dedupe import one_record_per_id_sql
 from src.importers.sql import case_from_map, where_sql
-
-if TYPE_CHECKING:
-    from src.importers.base import ImportFilter
 
 # New York raw → canonical mappings used by the SQL CASE expressions below.
 # Keys are New York-specific codes, mapped to their cross-state canonical values.
@@ -33,10 +28,8 @@ NY_REGISTRATION_STATUSES: dict[str, str] = {
     "17": "preregistered",
 }
 
-# BOE county code → (county name, 5-digit Census county FIPS). BOE codes run
-# alphabetically with St. Lawrence after Seneca; FIPS files it as "Saint",
-# before Saratoga. Names and FIPS from the Census Bureau's 2020 New York county
-# list.
+# BOE county code → (county name, 5-digit Census county FIPS). Names and FIPS
+# from the Census Bureau's 2020 New York county list.
 NY_COUNTIES: dict[str, tuple[str, str]] = {
     "01": ("Albany", "36001"), "02": ("Allegany", "36003"), "03": ("Bronx", "36005"), "04": ("Broome", "36007"),
     "05": ("Cattaraugus", "36009"), "06": ("Cayuga", "36011"), "07": ("Chautauqua", "36013"),
@@ -122,7 +115,7 @@ _CURRENT_RECORD_FIRST = "CASE WHEN r.status = 'I' THEN 1 ELSE 0 END, r.regdate D
 
 def ny_sboe_transformation_query(
     source_table: str,
-    filter: ImportFilter | None = None,
+    predicate: str | None = None,
 ) -> str:
     """SQL transformation from New York SBOE raw voter file → Person schema.
 
@@ -130,12 +123,11 @@ def ny_sboe_transformation_query(
         source_table: fully-qualified `persons_raw` table the query reads from,
             narrowed to one record per voter and aliased to ``raw`` so the column
             expressions below resolve.
-        filter: optional row filter (`raw.<column> IN (values)`), the dataset's
-            fixed import slice, applied after a voter's current record is
-            picked. The column must already be allowlisted by the importer;
-            values are compared as the file's own text.
+        predicate: the dataset's fixed import slice, a condition on the raw
+            table (`filter_predicate`), applied after a voter's current record
+            is picked; None keeps everyone.
     """
-    where = where_sql(filter)
+    where = where_sql(predicate)
 
     enrollment_sql = _enrollment_case_sql()
 
