@@ -69,6 +69,7 @@ from src.tables import (
     table_fqn,
 )
 from src.timing import timed
+from src.uploads import sweep_stale_uploads
 from src.zones import (
     MAX_PERIMETER_KEYS,
     boundary_key_counts,
@@ -187,7 +188,10 @@ async def lifespan(app: FastAPI):
     await get_pool()
 
     job_manager_task = asyncio.create_task(
-        JobManager(jobs=(import_dataset_version, autocut_turfs), sweeps=(fail_interrupted_versions,)).run_forever(),
+        JobManager(
+            jobs=(import_dataset_version, autocut_turfs),
+            sweeps=(fail_interrupted_versions, sweep_stale_uploads),
+        ).run_forever(),
         name="job-manager",
     )
     job_manager_task.add_done_callback(_log_background_task_failure)

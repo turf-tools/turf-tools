@@ -12,7 +12,7 @@ import { z } from "zod";
 import { findImporter, updateBase } from "~/lib/importers";
 import type { Manifest } from "~/lib/manifest";
 import { webMut, webPub } from "../context";
-import { checkImportInputs, getImporters } from "./importers";
+import { checkImportInputs, checkUploads, getImporters } from "./importers";
 
 const pub = webPub("datasets.read");
 const mut = webMut("datasets.manage");
@@ -320,6 +320,7 @@ export const create = mut
     const importFilter = input.importFilter ?? null;
     const importer = findImporter(await getImporters(), input.importer);
     const sources = checkImportInputs(importer, input.sources, importFilter, false);
+    await checkUploads(importer!, sources, context.organizationId);
 
     // A duplicate name *within the org* almost certainly means "update the
     // existing dataset", so reject with that pointer. Name reuse across orgs
@@ -434,6 +435,7 @@ export const update = mut
         versions.map((v) => ({ ...v, isArchived: v.archivedAt != null })),
       );
       const sources = checkImportInputs(importer, input.sources, grant.importFilter, base != null);
+      await checkUploads(importer!, sources, context.organizationId);
       if (versions.some((v) => v.status === "importing"))
         throw new ORPCError("CONFLICT", {
           message: "An import is already in progress for this dataset. Wait for it to finish.",

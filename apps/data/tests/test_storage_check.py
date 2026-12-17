@@ -15,6 +15,7 @@ import pytest
 
 import duckdb
 from src.duckdb import StorageUnwritableError, check_storage_writable
+from src.settings import StorageConfig
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -109,3 +110,15 @@ def test_an_endpoint_nothing_answers_at_surfaces_duckdbs_error() -> None:
 def test_local_storage_is_not_checked() -> None:
     # No bucket means the lake is on local disk; nothing to write to.
     check_storage_writable(duckdb.connect(), _settings(""))
+
+
+@pytest.mark.parametrize(
+    ("endpoint_url", "endpoint"),
+    [
+        ("", ""),
+        ("nyc3.digitaloceanspaces.com", "https://nyc3.digitaloceanspaces.com"),
+        ("http://localhost:9000", "http://localhost:9000"),
+    ],
+)
+def test_storage_endpoint_is_a_full_url(endpoint_url: str, endpoint: str) -> None:
+    assert StorageConfig(endpoint_url=endpoint_url).endpoint == endpoint

@@ -43,8 +43,16 @@ class StorageConfig(BaseSettings):
     secret_access_key: str = ""
     bucket: str = ""
     region: str = "auto"
-    # DuckDB addressing style: `path`, or `vhost` for providers that require it.
+    # Addressing style: `path`, or `vhost` for providers that require it.
     url_style: str = "path"
+
+    @property
+    def endpoint(self) -> str:
+        """`endpoint_url` as a full URL, `https://` when it's a bare hostname; empty
+        when unset, meaning AWS itself, reached through its own credential chain."""
+        if not self.endpoint_url or "//" in self.endpoint_url:
+            return self.endpoint_url
+        return f"https://{self.endpoint_url}"
 
 
 class Settings(BaseSettings):

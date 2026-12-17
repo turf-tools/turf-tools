@@ -154,6 +154,17 @@ def test_spec_keys_are_unique_and_a_source_is_required(importer_cls) -> None:
 
 
 @importers
+def test_sources_declare_the_formats_their_samples_import_from(importer_cls) -> None:
+    formats = {s.key: s.formats for s in importer_cls.SOURCES}
+    for source_formats in formats.values():
+        assert source_formats, f"{importer_cls.name} has a source with no formats"
+        assert all(f.startswith(".") and f == f.lower() for f in source_formats)
+    for sample in _samples(importer_cls):
+        for key, path in sample.items():
+            assert path.suffix in formats[key], f"{importer_cls.name} {path.name} isn't a declared {key} format"
+
+
+@importers
 def test_every_filter_names_a_manifest_field(importer_cls) -> None:
     fields = {fd.identifier for section in importer_cls().manifest().fields for fd in section}
     assert {f.field for f in importer_cls.FILTERS} <= fields

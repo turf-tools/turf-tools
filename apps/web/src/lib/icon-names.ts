@@ -57,6 +57,7 @@ export const ICON_NAMES = [
   "plus",
   "qr-code",
   "radio",
+  "rotate-cw",
   "rows-3",
   "scissors",
   "search",

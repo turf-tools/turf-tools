@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 
 from src.importers.base import FilterSpec, ImportFilter, SourceSpec, check_import_inputs
 from src.importers.history import group_votes
-from src.importers.il_voter_file.decode import read_voter_file
+from src.importers.il_voter_file.decode import FORMATS, read_voter_file
 from src.importers.il_voter_file.manifest import IL_MANIFEST
 from src.importers.il_voter_file.transform import (
     CITY_ELECTION_BOARD_SQL,
@@ -44,7 +44,7 @@ class IlVoterFileImporter:
         SourceSpec(
             key="file",
             label="Voter file",
-            description="URL of a .txt, .csv, or .zip file",
+            formats=tuple(FORMATS),
         ),
     )
     FILTERS = (

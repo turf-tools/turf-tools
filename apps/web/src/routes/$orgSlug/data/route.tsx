@@ -1,7 +1,7 @@
 import { Icon } from "~/components/icon";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Outlet, useNavigate, useParams } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "~/components/button";
 import { Callout, DialogError } from "~/components/callout";
 import {
@@ -20,15 +20,20 @@ import {
 } from "~/components/dropdown-menu";
 import { Input } from "~/components/input";
 import { Rail, useShowArchived } from "~/components/rail";
+import { formatBytes } from "~/lib/format";
 import {
   cleanSources,
+  fileFormatError,
   findImporter,
+  parseUploadSource,
+  sourceHelp,
   sourcesComplete,
   updateHint,
   type ImporterSpec,
 } from "~/lib/importers";
 import { datasetsListQuery } from "~/lib/queries/datasets";
 import { importersQuery } from "~/lib/queries/importers";
+import { type SourceUpload, type SourceUploads, useSourceUploads } from "~/lib/source-uploads";
 import { useDeferredRadioDropdown } from "~/lib/use-deferred-radio-dropdown";
 import { useDialogMutation } from "~/lib/use-dialog-mutation";
 import { useFadeOnce } from "~/lib/use-fade-once";
@@ -240,10 +245,15 @@ function CreateDatasetDialog({
   takenNames: ReadonlyArray<string>;
   onCreated: (datasetId: string) => void;
 }) {
+  const { orgSlug } = Route.useParams();
   const { data: importers } = useSuspenseQuery(importersQuery());
   const [name, setName] = useState("");
   const [importerName, setImporterName] = useState<string | null>(null);
   const [sources, setSources] = useState<Record<string, string>>({});
+  const uploads = useSourceUploads(orgSlug, (key, value) => {
+    setError(null);
+    setSources((all) => ({ ...all, [key]: value }));
+  });
   // Optional fixed slice, like type: a field of the selected importer plus the
   // values to keep, as the file's own codes in comma-separated text, parsed on
   // submit.
@@ -272,6 +282,7 @@ function CreateDatasetDialog({
       if (next === importerName) return;
       setError(null);
       setImporterName(next);
+      uploads.discard();
       setSources({});
       setFilterColumn(null);
       setFilterText("");
@@ -300,6 +311,7 @@ function CreateDatasetDialog({
         importFilter,
       }),
     onSuccess: (res) => {
+      uploads.release();
       onCreated(res.datasetId);
       onOpenChange(false);
     },
@@ -316,10 +328,17 @@ function CreateDatasetDialog({
     name.trim().length > 0 &&
     importer != null &&
     sourcesComplete(importer, sources, null) &&
+    !uploads.busy &&
     (filterField == null || importFilter != null);
 
+  // Closing without importing (Cancel, Esc) drops the form's uploads.
+  const handleOpenChange = (next: boolean) => {
+    if (!next) uploads.discard();
+    onOpenChange(next);
+  };
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent>
         <DialogTitle>Import dataset</DialogTitle>
         <DialogDescription>
@@ -390,6 +409,7 @@ function CreateDatasetDialog({
                   setError(null);
                   setSources(next);
                 }}
+                uploads={uploads}
                 disabled={pending}
               />
               {importer.filters.length > 0 ? (
@@ -447,42 +467,188 @@ function CreateDatasetDialog({
   );
 }
 
-// One input per file the importer reads. Shared by create and the dataset
-// page's update, where the importer is fixed.
+// One line per file the importer reads: a link, or a file uploaded from here.
+// Shared by create and the dataset page's update, where the importer is fixed.
 // `base` is the version an Update builds on (null on a first import), which
 // lets a source it keeps or adds to stay blank.
 export function SourceInputs({
   importer,
   sources,
   onChange,
+  uploads,
   disabled,
   base = null,
 }: {
   importer: ImporterSpec;
   sources: Record<string, string>;
   onChange: (sources: Record<string, string>) => void;
+  uploads: SourceUploads;
   disabled: boolean;
   base?: number | null;
 }) {
-  return importer.sources.map((source) => (
-    <div key={source.key} className="flex flex-col gap-1.5">
-      <label className="text-sm text-muted-foreground">
-        {source.label}
-        {source.required && updateHint(source, base) == null ? null : (
-          <span className="text-muted-foreground"> (optional)</span>
+  // A picked file of a type the source doesn't read, explained until another
+  // file or a link replaces it.
+  const [rejected, setRejected] = useState<Record<string, string>>({});
+  const reject = (key: string, message: string | null) =>
+    setRejected(({ [key]: _, ...rest }) => (message ? { ...rest, [key]: message } : rest));
+  return importer.sources.map((source) => {
+    const value = sources[source.key] ?? "";
+    const upload = uploads.uploads[source.key];
+    const uploaded = parseUploadSource(value);
+    const hint = updateHint(source, base);
+    const help = sourceHelp(source);
+    const error = upload?.error ?? rejected[source.key];
+    const clear = () => {
+      void uploads.cancel(source.key);
+      onChange({ ...sources, [source.key]: "" });
+    };
+    return (
+      <div key={source.key} className="flex flex-col gap-1.5">
+        <label className="text-sm text-muted-foreground">
+          {source.label}
+          {source.required && hint == null ? null : (
+            <span className="text-muted-foreground"> (optional)</span>
+          )}
+        </label>
+        <div className="flex gap-1.5">
+          {upload ? (
+            <UploadProgress upload={upload} />
+          ) : uploaded ? (
+            <SourceBox>
+              <FileIcon />
+              <span className="truncate">{uploaded.filename}</span>
+            </SourceBox>
+          ) : (
+            <Input
+              value={value}
+              onChange={(e) => {
+                reject(source.key, null);
+                onChange({ ...sources, [source.key]: e.target.value });
+              }}
+              placeholder="https://..."
+              disabled={disabled}
+            />
+          )}
+          {upload?.error && upload.canRetry ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-lg"
+              aria-label="Retry upload"
+              onClick={() => uploads.retry(source.key)}
+            >
+              <Icon name="rotate-cw" className="size-3.5" />
+            </Button>
+          ) : null}
+          {upload || uploaded ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-lg"
+              aria-label={upload && !upload.error ? "Cancel upload" : "Remove file"}
+              disabled={disabled}
+              onClick={clear}
+            >
+              <Icon name="x" className="size-3.5" />
+            </Button>
+          ) : (
+            <UploadButton
+              accept={source.formats.join(",")}
+              disabled={disabled}
+              onPick={(file) => {
+                const message = fileFormatError(source, file.name);
+                reject(source.key, message);
+                if (message) return;
+                onChange({ ...sources, [source.key]: "" });
+                uploads.start(source.key, file);
+              }}
+            />
+          )}
+        </div>
+        {error ? (
+          <DialogError error={error} />
+        ) : (
+          <span className="text-sm text-muted-foreground italic">
+            {hint ? `${help}, ${hint}` : help}
+          </span>
         )}
-      </label>
-      <Input
-        value={sources[source.key] ?? ""}
-        onChange={(e) => onChange({ ...sources, [source.key]: e.target.value })}
-        placeholder="https://..."
-        disabled={disabled}
-      />
-      <span className="text-sm text-muted-foreground italic">
-        {updateHint(source, base)
-          ? `${source.description}, ${updateHint(source, base)}.`
-          : source.description}
-      </span>
+      </div>
+    );
+  });
+}
+
+// A box the height of an input, holding a file in place of a link.
+function SourceBox({ children }: { children: ReactNode }) {
+  return (
+    <div
+      className={cn(
+        "relative flex h-9 min-w-0 flex-1 items-center gap-2 overflow-hidden",
+        "rounded-md border border-border bg-card px-3 text-sm",
+      )}
+    >
+      {children}
     </div>
-  ));
+  );
+}
+
+function FileIcon() {
+  return <Icon name="file-text" className="size-3.5 shrink-0 text-muted-foreground" />;
+}
+
+// A file on its way up: the row a finished upload shows, with what's sent as a
+// thin bar along its bottom edge.
+function UploadProgress({ upload }: { upload: SourceUpload }) {
+  const { file, sent, offline, error } = upload;
+  const percent = file.size > 0 ? Math.floor((sent / file.size) * 100) : 100;
+  return (
+    <SourceBox>
+      <div
+        className="absolute bottom-0 left-0 h-0.5 bg-foreground/40"
+        style={{ width: `${percent}%` }}
+      />
+      <FileIcon />
+      <span className="truncate">{file.name}</span>
+      <span className="ml-auto shrink-0 text-muted-foreground tabular-nums">
+        {offline && !error ? "Offline at " : null}
+        {percent}% of {formatBytes(file.size)}
+      </span>
+    </SourceBox>
+  );
+}
+
+function UploadButton({
+  accept,
+  disabled,
+  onPick,
+}: {
+  accept: string;
+  disabled: boolean;
+  onPick: (file: File) => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <input
+        ref={input}
+        type="file"
+        accept={accept}
+        hidden
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (file) onPick(file);
+        }}
+      />
+      <Button
+        type="button"
+        variant="outline"
+        size="icon-lg"
+        aria-label="Upload a file"
+        disabled={disabled}
+        onClick={() => input.current?.click()}
+      >
+        <Icon name="upload" className="size-3.5" />
+      </Button>
+    </>
+  );
 }

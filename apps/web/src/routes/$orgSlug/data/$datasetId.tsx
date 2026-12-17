@@ -60,6 +60,7 @@ import {
 } from "~/lib/queries/custom-fields";
 import { datasetsListQuery } from "~/lib/queries/datasets";
 import { importersQuery } from "~/lib/queries/importers";
+import { useSourceUploads } from "~/lib/source-uploads";
 import { DEFAULT_DISPLAY_TIMEZONE } from "~/lib/timezones";
 import { useDeferredRadioDropdown } from "~/lib/use-deferred-radio-dropdown";
 import { cn } from "~/lib/utils";
@@ -1051,8 +1052,13 @@ function UpdateDialog({
   const spec = findImporter(importers, importer);
   const base = updateBase(spec, versions);
   const filterLabel = importFilterLabel(spec, importFilter);
+  const { orgSlug } = Route.useParams();
   const [sources, setSources] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
+  const uploads = useSourceUploads(orgSlug, (key, value) => {
+    setError(null);
+    setSources((all) => ({ ...all, [key]: value }));
+  });
 
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
@@ -1066,6 +1072,7 @@ function UpdateDialog({
   const update = useMutation({
     mutationFn: () => client.datasets.update({ datasetId, sources: cleanSources(sources) }),
     onSuccess: () => {
+      uploads.release();
       onUpdated();
       onOpenChange(false);
     },
@@ -1073,10 +1080,16 @@ function UpdateDialog({
   });
 
   const pending = update.isPending;
-  const valid = spec != null && sourcesComplete(spec, sources, base);
+  const valid = spec != null && sourcesComplete(spec, sources, base) && !uploads.busy;
+
+  // Closing without importing (Cancel, Esc) drops the form's uploads.
+  const handleOpenChange = (next: boolean) => {
+    if (!next) uploads.discard();
+    onOpenChange(next);
+  };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent>
         <DialogTitle>{hasReadyVersion ? "Update dataset" : "Import dataset"}</DialogTitle>
         <DialogDescription>
@@ -1111,6 +1124,7 @@ function UpdateDialog({
                 setError(null);
                 setSources(next);
               }}
+              uploads={uploads}
               disabled={pending}
               base={base}
             />

@@ -149,11 +149,14 @@ OnUpdate = Literal["replace", "keep", "add"]
 
 class SourceSpec(_CamelModel):
     """One file an importer reads. A dataset version's `sources` maps each
-    `key` to a path or URL; the import form renders one input per spec."""
+    `key` to a path, URL, or uploaded file; the import form renders one input per
+    spec."""
 
     key: str
     label: str
-    description: str
+    # The extensions the importer reads for this file (`.csv`, `.zip`): the import
+    # form offers only these, and names them in its help.
+    formats: tuple[str, ...]
     required: bool = True
     on_update: OnUpdate = "replace"
     # The raw table the source fills, which a `keep` or `add` source carries

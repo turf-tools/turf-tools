@@ -180,7 +180,11 @@ def decode_raw_to_table(
     stream_text_to_table(lambda: source_chunks(txt_path), _select_sql, table_fqn, conn, encoding=encoding)
 
 
+# The voter file's formats by extension.
+FORMATS: dict[str, SourceFormat] = {".txt": "txt", ".csv": "csv", ".parquet": "parquet"}
+
+
 def source_format(source: str) -> SourceFormat | None:
     """The source's format by extension, read off the URL path so a presigned
     query string doesn't hide it. None for anything unsupported."""
-    return {".txt": "txt", ".csv": "csv", ".parquet": "parquet"}.get(source_extension(source))
+    return FORMATS.get(source_extension(source))

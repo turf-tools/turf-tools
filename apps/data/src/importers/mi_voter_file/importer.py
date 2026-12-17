@@ -19,7 +19,7 @@ from src.importers.base import (
     check_import_inputs,
 )
 from src.importers.history import group_votes
-from src.importers.mi_voter_file.decode import create_empty_history, read_history, read_voter_list
+from src.importers.mi_voter_file.decode import FORMATS, create_empty_history, read_history, read_voter_list
 from src.importers.mi_voter_file.manifest import MI_MANIFEST
 from src.importers.mi_voter_file.transform import mi_transformation_query, mi_votes_query
 from src.importers.sql import filter_predicate
@@ -43,12 +43,12 @@ class MiVoterFileImporter:
         SourceSpec(
             key="file",
             label="Voter list",
-            description="URL of a .csv or .zip file",
+            formats=tuple(FORMATS),
         ),
         SourceSpec(
             key="history",
             label="Voter history",
-            description="URL of a .csv or .zip file",
+            formats=tuple(FORMATS),
             required=False,
         ),
     )

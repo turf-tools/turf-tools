@@ -130,9 +130,13 @@ _HISTORY_REQUIRED = ("voter_identification_number", "election_date")
 _CSV_MEMBER = re.compile(r".*\.csv$", re.IGNORECASE)
 
 
+# The voter list's and history's formats by extension.
+FORMATS: dict[str, SourceFormat] = {".csv": "csv", ".zip": "zip"}
+
+
 def source_format(source: str) -> SourceFormat | None:
     """A source's format by extension. None if unsupported."""
-    return {".csv": "csv", ".zip": "zip"}.get(source_extension(source))
+    return FORMATS.get(source_extension(source))
 
 
 def read_voter_list(source: str, table_fqn: str, conn: duckdb.DuckDBPyConnection) -> None:

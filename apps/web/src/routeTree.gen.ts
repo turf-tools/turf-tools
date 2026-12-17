@@ -50,6 +50,7 @@ import { Route as ApiWebOrgSlugCustomFieldInspectRouteImport } from './routes/ap
 import { Route as ApiWebOrgSlugCustomFieldAppendRouteImport } from './routes/api/web.$orgSlug.custom-field-append'
 import { Route as ApiNativeRpcSplatRouteImport } from './routes/api/native.rpc.$'
 import { Route as OrgSlugCampaignsCampaignIdCutIndexRouteImport } from './routes/$orgSlug/campaigns/$campaignId/cut/index'
+import { Route as ApiWebOrgSlugUploadsSplatRouteImport } from './routes/api/web.$orgSlug.uploads.$'
 import { Route as ApiWebOrgSlugRpcSplatRouteImport } from './routes/api/web.$orgSlug.rpc.$'
 import { Route as OrgSlugCampaignsCampaignIdCutZoneIdRouteImport } from './routes/$orgSlug/campaigns/$campaignId/cut/$zoneId'
 import { Route as ApiWebOrgSlugBoundariesKeyGroupGeojsonRouteImport } from './routes/api/web.$orgSlug.boundaries.$keyGroup.geojson'
@@ -267,6 +268,12 @@ const OrgSlugCampaignsCampaignIdCutIndexRoute =
     path: '/$campaignId/cut/',
     getParentRoute: () => OrgSlugCampaignsRouteRoute,
   } as any)
+const ApiWebOrgSlugUploadsSplatRoute =
+  ApiWebOrgSlugUploadsSplatRouteImport.update({
+    id: '/api/web/$orgSlug/uploads/$',
+    path: '/api/web/$orgSlug/uploads/$',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiWebOrgSlugRpcSplatRoute = ApiWebOrgSlugRpcSplatRouteImport.update({
   id: '/api/web/$orgSlug/rpc/$',
   path: '/api/web/$orgSlug/rpc/$',
@@ -328,6 +335,7 @@ export interface FileRoutesByFullPath {
   '/$orgSlug/campaigns/$campaignId/': typeof OrgSlugCampaignsCampaignIdIndexRoute
   '/$orgSlug/campaigns/$campaignId/cut/$zoneId': typeof OrgSlugCampaignsCampaignIdCutZoneIdRoute
   '/api/web/$orgSlug/rpc/$': typeof ApiWebOrgSlugRpcSplatRoute
+  '/api/web/$orgSlug/uploads/$': typeof ApiWebOrgSlugUploadsSplatRoute
   '/$orgSlug/campaigns/$campaignId/cut/': typeof OrgSlugCampaignsCampaignIdCutIndexRoute
   '/api/web/$orgSlug/boundaries/$keyGroup/geojson': typeof ApiWebOrgSlugBoundariesKeyGroupGeojsonRoute
 }
@@ -368,6 +376,7 @@ export interface FileRoutesByTo {
   '/$orgSlug/campaigns/$campaignId': typeof OrgSlugCampaignsCampaignIdIndexRoute
   '/$orgSlug/campaigns/$campaignId/cut/$zoneId': typeof OrgSlugCampaignsCampaignIdCutZoneIdRoute
   '/api/web/$orgSlug/rpc/$': typeof ApiWebOrgSlugRpcSplatRoute
+  '/api/web/$orgSlug/uploads/$': typeof ApiWebOrgSlugUploadsSplatRoute
   '/$orgSlug/campaigns/$campaignId/cut': typeof OrgSlugCampaignsCampaignIdCutIndexRoute
   '/api/web/$orgSlug/boundaries/$keyGroup/geojson': typeof ApiWebOrgSlugBoundariesKeyGroupGeojsonRoute
 }
@@ -415,6 +424,7 @@ export interface FileRoutesById {
   '/$orgSlug/campaigns/$campaignId/': typeof OrgSlugCampaignsCampaignIdIndexRoute
   '/$orgSlug/campaigns/$campaignId/cut/$zoneId': typeof OrgSlugCampaignsCampaignIdCutZoneIdRoute
   '/api/web/$orgSlug/rpc/$': typeof ApiWebOrgSlugRpcSplatRoute
+  '/api/web/$orgSlug/uploads/$': typeof ApiWebOrgSlugUploadsSplatRoute
   '/$orgSlug/campaigns/$campaignId/cut/': typeof OrgSlugCampaignsCampaignIdCutIndexRoute
   '/api/web/$orgSlug/boundaries/$keyGroup/geojson': typeof ApiWebOrgSlugBoundariesKeyGroupGeojsonRoute
 }
@@ -463,6 +473,7 @@ export interface FileRouteTypes {
     | '/$orgSlug/campaigns/$campaignId/'
     | '/$orgSlug/campaigns/$campaignId/cut/$zoneId'
     | '/api/web/$orgSlug/rpc/$'
+    | '/api/web/$orgSlug/uploads/$'
     | '/$orgSlug/campaigns/$campaignId/cut/'
     | '/api/web/$orgSlug/boundaries/$keyGroup/geojson'
   fileRoutesByTo: FileRoutesByTo
@@ -503,6 +514,7 @@ export interface FileRouteTypes {
     | '/$orgSlug/campaigns/$campaignId'
     | '/$orgSlug/campaigns/$campaignId/cut/$zoneId'
     | '/api/web/$orgSlug/rpc/$'
+    | '/api/web/$orgSlug/uploads/$'
     | '/$orgSlug/campaigns/$campaignId/cut'
     | '/api/web/$orgSlug/boundaries/$keyGroup/geojson'
   id:
@@ -549,6 +561,7 @@ export interface FileRouteTypes {
     | '/$orgSlug/campaigns/$campaignId/'
     | '/$orgSlug/campaigns/$campaignId/cut/$zoneId'
     | '/api/web/$orgSlug/rpc/$'
+    | '/api/web/$orgSlug/uploads/$'
     | '/$orgSlug/campaigns/$campaignId/cut/'
     | '/api/web/$orgSlug/boundaries/$keyGroup/geojson'
   fileRoutesById: FileRoutesById
@@ -569,6 +582,7 @@ export interface RootRouteChildren {
   ApiWebOrgSlugSegmentPointsRoute: typeof ApiWebOrgSlugSegmentPointsRoute
   AuthEmailEmailCodeRoute: typeof AuthEmailEmailCodeRoute
   ApiWebOrgSlugRpcSplatRoute: typeof ApiWebOrgSlugRpcSplatRoute
+  ApiWebOrgSlugUploadsSplatRoute: typeof ApiWebOrgSlugUploadsSplatRoute
   ApiWebOrgSlugBoundariesKeyGroupGeojsonRoute: typeof ApiWebOrgSlugBoundariesKeyGroupGeojsonRoute
 }
 
@@ -861,6 +875,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrgSlugCampaignsCampaignIdCutIndexRouteImport
       parentRoute: typeof OrgSlugCampaignsRouteRoute
     }
+    '/api/web/$orgSlug/uploads/$': {
+      id: '/api/web/$orgSlug/uploads/$'
+      path: '/api/web/$orgSlug/uploads/$'
+      fullPath: '/api/web/$orgSlug/uploads/$'
+      preLoaderRoute: typeof ApiWebOrgSlugUploadsSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/web/$orgSlug/rpc/$': {
       id: '/api/web/$orgSlug/rpc/$'
       path: '/api/web/$orgSlug/rpc/$'
@@ -1016,6 +1037,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiWebOrgSlugSegmentPointsRoute: ApiWebOrgSlugSegmentPointsRoute,
   AuthEmailEmailCodeRoute: AuthEmailEmailCodeRoute,
   ApiWebOrgSlugRpcSplatRoute: ApiWebOrgSlugRpcSplatRoute,
+  ApiWebOrgSlugUploadsSplatRoute: ApiWebOrgSlugUploadsSplatRoute,
   ApiWebOrgSlugBoundariesKeyGroupGeojsonRoute:
     ApiWebOrgSlugBoundariesKeyGroupGeojsonRoute,
 }

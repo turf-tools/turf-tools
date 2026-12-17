@@ -163,9 +163,14 @@ _HISTORY_ALIASES: dict[str, str] = {"county": "county_name"}
 _HISTORY_MEMBER = re.compile(r".*\.csv$", re.IGNORECASE)
 
 
+# The voter list's formats by extension, and the history's.
+VOTER_LIST_FORMATS: dict[str, SourceFormat] = {".csv": "csv", ".parquet": "parquet"}
+HISTORY_FORMATS = (".csv", ".zip")
+
+
 def source_format(source: str) -> SourceFormat | None:
     """The voter list's format by extension. None if unsupported."""
-    return {".csv": "csv", ".parquet": "parquet"}.get(source_extension(source))
+    return VOTER_LIST_FORMATS.get(source_extension(source))
 
 
 def create_empty_history(table_fqn: str, conn: duckdb.DuckDBPyConnection) -> None:
@@ -177,7 +182,7 @@ def create_empty_history(table_fqn: str, conn: duckdb.DuckDBPyConnection) -> Non
 def read_history(source: str, table_fqn: str, conn: duckdb.DuckDBPyConnection) -> None:
     """A history `.csv`, or every `.csv` in a history `.zip`, → `table_fqn`."""
     extension = source_extension(source)
-    if extension not in (".csv", ".zip"):
+    if extension not in HISTORY_FORMATS:
         raise SourceUnreadableError(f"{redact_source(source)!r} must be a .csv voter-history file or a .zip of them.")
     create_empty_history(table_fqn, conn)
     if extension == ".csv":
