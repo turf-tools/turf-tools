@@ -37,6 +37,24 @@ function storedFilename(name: string | null | undefined): string {
   return safe && safe !== "." && safe !== ".." ? safe : "file";
 }
 
+// tus's S3 store can't remove a finished upload: it first aborts the upload's
+// multipart session, which finishing already closed, and the bucket's "no such
+// upload" stops it before anything is deleted. So when that's the reason, delete
+// the file and tus's record of it here.
+class BucketStore extends S3Store {
+  override async remove(id: string): Promise<void> {
+    try {
+      await super.remove(id);
+    } catch (error) {
+      if ((error as { status_code?: number }).status_code !== 404) throw error;
+      for (const Key of [id, `${id}.info`]) {
+        await this.client.deleteObject({ Bucket: this.bucket, Key });
+      }
+      await this.clearCache(id);
+    }
+  }
+}
+
 // The bucket the data server uses (`StorageConfig` in apps/data/src/settings.py),
 // configured the same way: an explicit endpoint with a static key pair, or AWS's
 // own credential chain when there's no endpoint.
@@ -46,7 +64,7 @@ function storageStore(): DataStore | null {
   const endpoint = process.env.STORAGE_ENDPOINT_URL;
   const accessKeyId = process.env.STORAGE_ACCESS_KEY_ID;
   const secretAccessKey = process.env.STORAGE_SECRET_ACCESS_KEY;
-  return new S3Store({
+  return new BucketStore({
     s3ClientConfig: endpoint
       ? {
           bucket,
