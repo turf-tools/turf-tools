@@ -515,7 +515,7 @@ export function SourceInputs({
             <UploadProgress upload={upload} />
           ) : uploaded ? (
             <SourceBox>
-              <Icon name="file-text" className="size-3.5 shrink-0 text-muted-foreground" />
+              <FileIcon />
               <span className="truncate">{uploaded.filename}</span>
             </SourceBox>
           ) : (
@@ -591,18 +591,24 @@ function SourceBox({ children }: { children: ReactNode }) {
   );
 }
 
-// A file on its way up: its name over a fill that grows with what's sent.
+function FileIcon() {
+  return <Icon name="file-text" className="size-3.5 shrink-0 text-muted-foreground" />;
+}
+
+// A file on its way up: the row a finished upload shows, with what's sent as a
+// thin bar along its bottom edge.
 function UploadProgress({ upload }: { upload: SourceUpload }) {
   const { file, sent, offline, error } = upload;
   const percent = file.size > 0 ? Math.floor((sent / file.size) * 100) : 100;
   return (
     <SourceBox>
       <div
-        className="absolute inset-y-0 left-0 bg-foreground/10"
+        className="absolute bottom-0 left-0 h-0.5 bg-foreground/40"
         style={{ width: `${percent}%` }}
       />
-      <span className="relative truncate">{file.name}</span>
-      <span className="relative ml-auto shrink-0 text-muted-foreground tabular-nums">
+      <FileIcon />
+      <span className="truncate">{file.name}</span>
+      <span className="ml-auto shrink-0 text-muted-foreground tabular-nums">
         {offline && !error ? "Offline at " : null}
         {percent}% of {formatBytes(file.size)}
       </span>
