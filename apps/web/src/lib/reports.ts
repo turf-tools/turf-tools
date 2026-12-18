@@ -2,12 +2,19 @@
 // the page. Lives here (import-free) so client code can use the values
 // without dragging server-only modules into the browser bundle.
 
-export const REPORT_KINDS = ["people", "attempts", "responses", "walks", "canvassers"] as const;
+export const REPORT_KINDS = [
+  "people",
+  "attempts",
+  "notes",
+  "responses",
+  "walks",
+  "canvassers",
+] as const;
 export type ReportKind = (typeof REPORT_KINDS)[number];
 
 // Accounting of the extract itself (never population analysis — that's
 // Results). Fields are per-kind: people/questions on responses,
-// people/outcomes on attempts, contacted/outcomes on people, the
+// people/outcomes on attempts and notes, outcomes on people, the
 // canvasser/walk sums on walks and canvassers.
 export type ReportSummary = {
   people?: number;

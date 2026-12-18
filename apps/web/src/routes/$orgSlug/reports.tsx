@@ -45,6 +45,7 @@ const KIND_OPTIONS = [
   { value: "people", label: "People" },
   { value: "responses", label: "Responses" },
   { value: "attempts", label: "Attempts" },
+  { value: "notes", label: "Notes" },
   { value: "walks", label: "Walks" },
   { value: "canvassers", label: "Canvassers" },
 ];
@@ -56,11 +57,13 @@ function defaultSort(kind: ReportKind): NonNullable<ReportSort> {
       ? "last_attempt_at"
       : kind === "attempts"
         ? "attempted_at"
-        : kind === "walks"
-          ? "opened_at"
-          : kind === "canvassers"
-            ? "last_active_at"
-            : "contacted_at";
+        : kind === "notes"
+          ? "recorded_at"
+          : kind === "walks"
+            ? "opened_at"
+            : kind === "canvassers"
+              ? "last_active_at"
+              : "contacted_at";
   return { key, dir: "desc" };
 }
 
@@ -298,7 +301,9 @@ function ReportsIndex() {
                   ? "No walks in this scope"
                   : kind === "canvassers"
                     ? "No canvassers in this scope"
-                    : "No canvass results in this scope"}
+                    : kind === "notes"
+                      ? "No notes in this scope"
+                      : "No canvass results in this scope"}
               </div>
             ) : (
               // px-2 on the scroll region + px-2 cells = text lands at the
@@ -408,7 +413,8 @@ function ReportsIndex() {
 // owns population analysis). Counts only, no rates; the bars reuse the
 // segment cascade's fill language. Responses bars = answers per person
 // in the file (completion, not persuasion); attempts bars = share of
-// attempts by outcome.
+// attempts by outcome; notes bars = share of notes by their visit's
+// outcome, "No outcome" when the visit had no attempt.
 function SummaryRail({
   kind,
   total,
@@ -443,7 +449,7 @@ function SummaryRail({
             // the Attempts/Responses reports.
             [["People", total]]
           : [
-              [kind === "responses" ? "Responses" : "Attempts", total],
+              [kind === "responses" ? "Responses" : kind === "notes" ? "Notes" : "Attempts", total],
               ["People", summary.people ?? 0],
             ];
 
@@ -455,10 +461,10 @@ function SummaryRail({
           // Multi-selects can push a question past one answer per person.
           fraction: summary.people ? Math.min(q.count / summary.people, 1) : 0,
         }))
-      : kind === "attempts" || kind === "people"
+      : kind === "attempts" || kind === "people" || kind === "notes"
         ? // Attempts: share of attempts by outcome. People: share of
           // people by current state — the two agree only when nobody was
-          // re-attempted.
+          // re-attempted. Notes: share of notes by their visit's outcome.
           orderedOutcomes(summary.outcomes ?? {}).map(([key, n]) => ({
             label: OUTCOME_LABELS.get(key) ?? key,
             count: n,
@@ -558,7 +564,12 @@ function personAddress(r: ReportRecord): string {
   return [street, place].filter(Boolean).join(", ") || "—";
 }
 
-const OUTCOME_LABELS = new Map(CANVASS_OUTCOME_OPTIONS.map((o) => [o.value, o.label]));
+// "none" is the summary's key for rows without an outcome — on Notes, a
+// note whose visit had no attempt.
+const OUTCOME_LABELS = new Map([
+  ...CANVASS_OUTCOME_OPTIONS.map((o): [string, string] => [o.value, o.label]),
+  ["none", "No outcome"],
+]);
 
 // "2026-08-23 14:00" (server-formatted in the display timezone) →
 // "08/23/26 02:00 PM", matching formatDateTime. String-parsed so the
@@ -715,6 +726,20 @@ const DISPLAY_COLUMNS: Record<ReportKind, DisplayColumn[]> = {
     NAME_COLUMN,
     ADDRESS_COLUMN,
     // Question columns (this attempt's snapshot) splice in here.
+    { label: "Notes", width: 20, value: (r) => text(r.notes) },
+    TURF_COLUMN,
+    ZONE_COLUMN,
+    CAMPAIGN_COLUMN,
+    ...PERSON_ID_COLUMNS,
+    WALK_ID_COLUMN,
+  ],
+  notes: [
+    stampColumn("Recorded at", "recorded_at"),
+    { label: "Note", width: 24, value: (r) => text(r.note) },
+    OUTCOME_COLUMN,
+    CANVASSER_COLUMN,
+    NAME_COLUMN,
+    ADDRESS_COLUMN,
     TURF_COLUMN,
     ZONE_COLUMN,
     CAMPAIGN_COLUMN,

@@ -7,8 +7,11 @@ per (person, walk) over the full campaign scope (the attempt grain
 behind the row-level reports; date filters select among the reduced
 attempts). The
 person grain is the attempt grain reduced once more, so counts derived
-from either reconcile by construction. The `*_cte` builders produce the
-reduction; the aggregate builders read a materialized relation by name
+from either reconcile by construction. Notes aren't reduced: every note
+event is kept, keyed to the same visit as the attempt it was written
+beside (`notes_cte`, `visit_key_sql`), and a clear erases attempts but
+not notes. The other `*_cte` builders produce the reductions; the
+aggregate builders read a materialized relation by name
 (src.duckdb.materialize), so each request reduces the log once.
 Builders name operational Postgres through OPERATIONAL_PG_ALIAS, so
 tests attach a synthetic in-memory catalog under the same alias and run
@@ -29,12 +32,14 @@ class EventScope:
     scopes the attempt-grain reduction, which is deliberately date-free
     — the day chip selects among reduced attempts afterward; `event`
     adds the date window for the Results person-grain reduction, whose
-    question is "latest result within this window"."""
+    question is "latest result within this window". `note_filters` is
+    `base` over note events instead of results; it binds base_params."""
 
     base_filters: list[str]
     base_params: list[Any]
     event_filters: list[str]
     event_params: list[Any]
+    note_filters: list[str]
 
 
 def event_scope(
@@ -45,11 +50,12 @@ def event_scope(
     day: str | None = None,
     tz: str = "America/New_York",
 ) -> EventScope:
-    base_filters = ["e.kind = 'result'", "e.person_id IS NOT NULL", "o.slug = ?"]
+    scope_filters = ["e.person_id IS NOT NULL", "o.slug = ?"]
     base_params: list[Any] = [org_slug]
     if campaign_ids:
-        base_filters.append("c.campaign_id::VARCHAR IN (SELECT unnest(?))")
+        scope_filters.append("c.campaign_id::VARCHAR IN (SELECT unnest(?))")
         base_params.append(list(campaign_ids))
+    base_filters = ["e.kind = 'result'", *scope_filters]
     event_filters = [*base_filters]
     event_params: list[Any] = [*base_params]
     if start:
@@ -62,7 +68,13 @@ def event_scope(
         # Day boundaries in the display timezone so DST can't shift them.
         event_filters.append("(e.created_at AT TIME ZONE ?)::DATE = ?::DATE")
         event_params.extend([tz, day])
-    return EventScope(base_filters, base_params, event_filters, event_params)
+    return EventScope(
+        base_filters,
+        base_params,
+        event_filters,
+        event_params,
+        note_filters=["e.kind = 'note'", *scope_filters],
+    )
 
 
 def latest_results_cte(persons_fqn: str, where: str, event_filters: list[str]) -> str:
@@ -160,6 +172,14 @@ def answered_sql(rel: str) -> str:
         """
 
 
+def visit_key_sql(alias: str) -> str:
+    """The visit an event belongs to: its walk, or for events without a
+    walk_id (pre-stamp clients) its canvass day in the display
+    timezone. Attempts are the latest result per (person, visit), and
+    notes join them on the same key. Binds [tz]."""
+    return f"coalesce({alias}.walk_id::VARCHAR, (({alias}.created_at AT TIME ZONE ?)::DATE)::VARCHAR)"
+
+
 def attempts_cte(persons_fqn: str, where: str, event_filters: list[str]) -> str:
     """WITH block reducing events to attempts — the latest result per
     (person, walk) — joined to the conditioned population. Events
@@ -201,9 +221,7 @@ def attempts_cte(persons_fqn: str, where: str, event_filters: list[str]) -> str:
                     ON o.organization_id = c.organization_id
                 WHERE {" AND ".join(event_filters)}
                 QUALIFY row_number() OVER (
-                    PARTITION BY e.person_id, coalesce(
-                        e.walk_id::VARCHAR,
-                        ((e.created_at AT TIME ZONE ?)::DATE)::VARCHAR)
+                    PARTITION BY e.person_id, {visit_key_sql("e")}
                     ORDER BY e.sequence DESC
                 ) = 1
             )
@@ -215,6 +233,43 @@ def attempts_cte(persons_fqn: str, where: str, event_filters: list[str]) -> str:
             SELECT a.* FROM attempt_latest a
             JOIN attempt_pop p ON p.external_id = a.person_id
             WHERE a.outcome IS NOT NULL AND a.current_outcome IS NOT NULL
+        )
+    """
+
+
+def notes_cte(persons_fqn: str, where: str, note_filters: list[str]) -> str:
+    """WITH block of note events joined to the conditioned population,
+    each keyed to its visit (`visit_key_sql`) so it lines up with the
+    attempt from the same visit. Notes are append-only and never
+    reduced: a clear erases a person's attempts but not their notes.
+    Binds the fallback tz, then the event params, then the criteria
+    params."""
+    return f"""
+        WITH note_events AS (
+            SELECT
+                e.person_id,
+                e.walk_id::VARCHAR AS walk_id,
+                {visit_key_sql("e")} AS visit_key,
+                e.canvasser_name,
+                json_extract_string(CAST(e.payload AS VARCHAR), '$.text') AS note,
+                t.zone_name,
+                t.name AS turf_name,
+                c.name AS campaign,
+                e.created_at,
+                e.sequence
+            FROM {OPERATIONAL_PG_ALIAS}.app.canvass_events e
+            JOIN {OPERATIONAL_PG_ALIAS}.app.turfs t ON t.turf_id = e.turf_id
+            JOIN {OPERATIONAL_PG_ALIAS}.app.campaigns c ON c.campaign_id = t.campaign_id
+            JOIN {OPERATIONAL_PG_ALIAS}.app.organizations o
+                ON o.organization_id = c.organization_id
+            WHERE {" AND ".join(note_filters)}
+        ),
+        note_pop AS (
+            SELECT external_id FROM {persons_fqn} {where}
+        ),
+        notes AS (
+            SELECT n.* FROM note_events n
+            JOIN note_pop p ON p.external_id = n.person_id
         )
     """
 

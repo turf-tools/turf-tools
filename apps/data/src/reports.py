@@ -1,4 +1,5 @@
-"""Row-level canvass reports: five tables over the attempt grain.
+"""Row-level canvass reports: six tables over the attempt grain and
+the note log.
 
 Each report is a ReportSpec — the composed SQL for its `report`
 relation plus its column list, sort allowlist, and day-picker source —
@@ -20,6 +21,8 @@ from src.canvass_events import (
     attempts_cte,
     canvasser_stats_sql,
     event_scope,
+    notes_cte,
+    visit_key_sql,
     walk_stats_sql,
 )
 from src.duckdb import OPERATIONAL_PG_ALIAS, materialize
@@ -100,6 +103,12 @@ def _shared_cols(ctx: ReportCtx) -> str:
     return ", ".join(f"p.{c}" for c in ctx.voter_cols)
 
 
+def _reserved(ctx: ReportCtx, *names: str) -> list[str]:
+    """Every column a report's `report` CTE defines besides its question
+    columns: the voter-file columns, `names`, and the order keys."""
+    return [*ctx.voter_cols, *names, "created_at", "sequence"]
+
+
 def _event_days(attempts: str, tz: str) -> tuple[str, list]:
     return attempt_days_sql(attempts), [tz]
 
@@ -120,16 +129,28 @@ def _materialize_attempts(conn: duckdb.DuckDBPyConnection, ctx: ReportCtx) -> st
         )
 
 
-def _dated_attempts(conn: duckdb.DuckDBPyConnection, ctx: ReportCtx, attempts: str) -> str:
-    """The day chip selects among finished attempts by their timestamp —
-    a cheap temp-to-temp cut, not a re-reduction."""
+def _materialize_notes(conn: duckdb.DuckDBPyConnection, ctx: ReportCtx) -> str:
+    """Note events in the full campaign scope, keyed to their visits (see
+    notes_cte). Like attempts, date selection happens afterward."""
+    with timed("query"), timed("notes"):
+        return materialize(
+            conn,
+            "notes",
+            f"{notes_cte(ctx.persons, '', ctx.scope.note_filters)} SELECT * FROM notes",
+            [ctx.tz, *ctx.scope.base_params],
+        )
+
+
+def _dated(conn: duckdb.DuckDBPyConnection, ctx: ReportCtx, rel: str) -> str:
+    """The day chip selects among finished attempts or notes by their
+    timestamp — a cheap temp-to-temp cut, not a re-reduction."""
     if not ctx.day:
-        return attempts
+        return rel
     with timed("query"), timed("dated"):
         return materialize(
             conn,
-            "attempts_dated",
-            f"SELECT * FROM {attempts} WHERE (created_at AT TIME ZONE ?)::DATE = ?::DATE",
+            f"{rel}_dated",
+            f"SELECT * FROM {rel} WHERE (created_at AT TIME ZONE ?)::DATE = ?::DATE",
             [ctx.tz, ctx.day],
         )
 
@@ -141,11 +162,15 @@ def _question_pivot(
     chain_params: list,
     rel: str,
     key: str,
+    reserved: list[str],
 ) -> tuple[str, str, list[str]]:
     """Generated per-question columns over `rel` (which must expose `key`
     and `responses`). Org-pinned: a foreign question id in a payload
-    never becomes a column. Returns the pivot CTEs, the quoted column
-    refs to splice into the report SELECT, and the display labels."""
+    never becomes a column. Labels are unique case-insensitively, as
+    DuckDB resolves names: a question named like one of the report's
+    own columns (`reserved`) gets a " (question)" suffix, and repeated
+    names number. Returns the pivot CTEs, the quoted column refs to
+    splice into the report SELECT, and the display labels."""
     with timed("pivot"):
         question_ids = [
             r[0]
@@ -173,11 +198,13 @@ def _question_pivot(
         ).fetchall()
     pivot_aggs: list[str] = []
     labels: list[str] = []
+    taken = {c.lower() for c in reserved}
     label_counts: dict[str, int] = {}
     for qid, name in questions:
-        n = label_counts.get(name, 0)
-        label_counts[name] = n + 1
-        label = f"{name} ({n + 1})" if n else name
+        base = f"{name} (question)" if name.lower() in taken else name
+        n = label_counts.get(base.lower(), 0)
+        label_counts[base.lower()] = n + 1
+        label = f"{base} ({n + 1})" if n else base
         labels.append(label)
         alias = label.replace('"', '""')
         qid_lit = qid.replace("'", "''")
@@ -233,7 +260,7 @@ def people_spec(conn: duckdb.DuckDBPyConnection, ctx: ReportCtx) -> ReportSpec:
     attempt's snapshot, so this and the attempt grain reconcile — with
     attempt-count rollups and generated question columns."""
     attempts_all = _materialize_attempts(conn, ctx)
-    attempts = _dated_attempts(conn, ctx, attempts_all)
+    attempts = _dated(conn, ctx, attempts_all)
     chain = f"""
         WITH current AS (
             SELECT * FROM {attempts}
@@ -241,7 +268,10 @@ def people_spec(conn: duckdb.DuckDBPyConnection, ctx: ReportCtx) -> ReportSpec:
                 PARTITION BY person_id ORDER BY sequence DESC
             ) = 1
         )"""
-    pivot_cte, pivot_cols, question_columns = _question_pivot(conn, ctx.org_slug, chain, [], "current", "person_id")
+    reserved = _reserved(ctx, "last_outcome", "attempts", "contacts", "last_attempt_at", "last_contact_at", "campaign")
+    pivot_cte, pivot_cols, question_columns = _question_pivot(
+        conn, ctx.org_slug, chain, [], "current", "person_id", reserved
+    )
     body_sql = (
         chain
         + pivot_cte
@@ -306,17 +336,30 @@ def people_spec(conn: duckdb.DuckDBPyConnection, ctx: ReportCtx) -> ReportSpec:
 
 def attempts_spec(conn: duckdb.DuckDBPyConnection, ctx: ReportCtx) -> ReportSpec:
     """One row per attempt, with the attempt's own snapshot pivoted into
-    the generated question columns."""
+    the generated question columns and the notes from the same visit
+    joined into one cell, oldest first. Notes from visits with no
+    attempt appear only in the Notes report."""
     attempts_all = _materialize_attempts(conn, ctx)
-    attempts = _dated_attempts(conn, ctx, attempts_all)
-    pivot_cte, pivot_cols, question_columns = _question_pivot(conn, ctx.org_slug, "", [], attempts, "sequence")
+    attempts = _dated(conn, ctx, attempts_all)
+    notes = _materialize_notes(conn, ctx)
+    reserved = _reserved(ctx, "outcome", "canvasser", "notes", "attempted_at", "turf", "zone", "campaign", "walk_id")
+    pivot_cte, pivot_cols, question_columns = _question_pivot(
+        conn, ctx.org_slug, "", [], attempts, "sequence", reserved
+    )
     body_sql = (
         f"WITH {_pop_cols_sql(ctx)}"
         + pivot_cte
         + f""",
+        visit_notes AS (
+            SELECT person_id, visit_key,
+                   string_agg(note, '; ' ORDER BY sequence) AS notes
+            FROM {notes}
+            GROUP BY person_id, visit_key
+        ),
         report AS (
             SELECT {_shared_cols(ctx)},
                    a.outcome, a.canvasser_name AS canvasser{pivot_cols},
+                   vn.notes,
                    strftime(a.created_at AT TIME ZONE ?, '%Y-%m-%d %H:%M')
                        AS attempted_at,
                    a.turf_name AS turf, a.zone_name AS zone, a.campaign,
@@ -324,18 +367,21 @@ def attempts_spec(conn: duckdb.DuckDBPyConnection, ctx: ReportCtx) -> ReportSpec
             FROM {attempts} a
             JOIN pop_cols p ON p.external_id = a.person_id
             LEFT JOIN qp ON qp.pivot_key = a.sequence
+            LEFT JOIN visit_notes vn
+                ON vn.person_id = a.person_id AND vn.visit_key = {visit_key_sql("a")}
         )"""
     )
     days_sql, days_params = _event_days(attempts_all, ctx.tz)
     return ReportSpec(
         body_sql=body_sql,
-        params=[ctx.tz],
+        params=[ctx.tz, ctx.tz],
         columns=[
             "attempted_at",
             "outcome",
             "canvasser",
             *ctx.person_cols,
             *question_columns,
+            "notes",
             "turf",
             "zone",
             "campaign",
@@ -356,11 +402,70 @@ def attempts_spec(conn: duckdb.DuckDBPyConnection, ctx: ReportCtx) -> ReportSpec
     )
 
 
+def notes_spec(conn: duckdb.DuckDBPyConnection, ctx: ReportCtx) -> ReportSpec:
+    """One row per note, with the outcome of the attempt from the same
+    visit — blank when the visit has no attempt (a note on its own, a
+    cleared result). The day chip selects notes by their own
+    timestamp."""
+    attempts = _materialize_attempts(conn, ctx)
+    notes_all = _materialize_notes(conn, ctx)
+    notes = _dated(conn, ctx, notes_all)
+    body_sql = f"""
+        WITH {_pop_cols_sql(ctx)},
+        visit_outcomes AS (
+            SELECT person_id, {visit_key_sql("a")} AS visit_key, outcome
+            FROM {attempts} a
+        ),
+        report AS (
+            SELECT {_shared_cols(ctx)},
+                   n.note, vo.outcome, n.canvasser_name AS canvasser,
+                   strftime(n.created_at AT TIME ZONE ?, '%Y-%m-%d %H:%M')
+                       AS recorded_at,
+                   n.turf_name AS turf, n.zone_name AS zone, n.campaign,
+                   n.walk_id, n.created_at, n.sequence
+            FROM {notes} n
+            JOIN pop_cols p ON p.external_id = n.person_id
+            LEFT JOIN visit_outcomes vo
+                ON vo.person_id = n.person_id AND vo.visit_key = n.visit_key
+        )"""
+    days_sql = f"""
+        SELECT DISTINCT ((created_at AT TIME ZONE ?)::DATE)::VARCHAR AS day
+        FROM {notes_all}
+        ORDER BY day DESC
+    """
+    return ReportSpec(
+        body_sql=body_sql,
+        params=[ctx.tz, ctx.tz],
+        columns=[
+            "recorded_at",
+            "note",
+            "outcome",
+            "canvasser",
+            *ctx.person_cols,
+            "turf",
+            "zone",
+            "campaign",
+            *ctx.id_cols,
+            "walk_id",
+        ],
+        default_order="created_at DESC, sequence DESC",
+        sortable={
+            **_PERSON_SORTS,
+            **_PLACE_SORTS,
+            "outcome": ["outcome"],
+            "canvasser": ["canvasser"],
+            "recorded_at": ["created_at"],
+        },
+        days_sql=days_sql,
+        days_params=[ctx.tz],
+    )
+
+
 def responses_spec(conn: duckdb.DuckDBPyConnection, ctx: ReportCtx) -> ReportSpec:
     """One row per answer per canvassed attempt — the history grain.
     Question labels are pinned to the event's own org."""
     attempts_all = _materialize_attempts(conn, ctx)
-    attempts = _dated_attempts(conn, ctx, attempts_all)
+    attempts = _dated(conn, ctx, attempts_all)
     body_sql = f"""
         WITH answer_rows AS (
             SELECT a.*, q.question_id, o.option_id,
@@ -533,7 +638,7 @@ def walks_spec(conn: duckdb.DuckDBPyConnection, ctx: ReportCtx) -> ReportSpec:
 def canvassers_spec(conn: duckdb.DuckDBPyConnection, ctx: ReportCtx) -> ReportSpec:
     """One row per claimed attestation with ≥1 attempt."""
     attempts_all = _materialize_attempts(conn, ctx)
-    attempts = _dated_attempts(conn, ctx, attempts_all)
+    attempts = _dated(conn, ctx, attempts_all)
     body_sql = f"""
         WITH stats AS ({canvasser_stats_sql(attempts)}),
         report AS (
@@ -579,6 +684,7 @@ def canvassers_spec(conn: duckdb.DuckDBPyConnection, ctx: ReportCtx) -> ReportSp
 SPECS = {
     "people": people_spec,
     "attempts": attempts_spec,
+    "notes": notes_spec,
     "responses": responses_spec,
     "walks": walks_spec,
     "canvassers": canvassers_spec,
@@ -649,9 +755,9 @@ def _summary(conn: duckdb.DuckDBPyConnection, kind: str, rel: str) -> dict[str, 
             "people": int(people_row[0]) if people_row else 0,
             "questions": [{"label": q, "count": int(n)} for q, n in question_rows],
         }
-    # people and attempts share the outcome breakdown (people's column is
-    # last_outcome); their headline counts differ (contacted people vs
-    # distinct people attempted).
+    # people, attempts, and notes share the outcome breakdown (people's
+    # column is last_outcome; a note's is its visit's, "none" without an
+    # attempt); people has no headline count beyond the row total.
     outcome_col = "last_outcome" if kind == "people" else "outcome"
     outcome_rows = conn.execute(f"SELECT {outcome_col}, count(*) FROM {rel} GROUP BY 1").fetchall()
     outcomes = {(o or "none"): int(n) for o, n in outcome_rows}
