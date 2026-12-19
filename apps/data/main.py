@@ -1067,7 +1067,7 @@ class _ReportRequest(_WireBaseModel):
 
 
 async def _report_response(kind: str, req: _ReportRequest):
-    """Shared body of the five /reports/* routes: build the kind's spec
+    """Shared body of the /reports/* routes: build the kind's spec
     (src.reports) and render a preview page or stream a csv/parquet
     export the same way /segments/export does."""
     if req.format not in ("preview", "csv", "parquet"):
@@ -1116,8 +1116,16 @@ async def reports_people(req: _ReportRequest):
 @app.post("/reports/attempts")
 async def reports_attempts(req: _ReportRequest):
     """One row per attempt (latest result per person and walk), with the
-    attempt's snapshot pivoted into question columns."""
+    attempt's snapshot pivoted into question columns and the visit's
+    notes."""
     return await _report_response("attempts", req)
+
+
+@app.post("/reports/notes")
+async def reports_notes(req: _ReportRequest):
+    """One row per note, with the outcome of the attempt from the same
+    visit."""
+    return await _report_response("notes", req)
 
 
 @app.post("/reports/responses")

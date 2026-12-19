@@ -5,6 +5,7 @@ preview/export helpers the /reports/* routes use.
 
 from __future__ import annotations
 
+import json
 import os
 import tempfile
 from contextlib import suppress
@@ -84,11 +85,38 @@ def _seed_reports(conn) -> None:
         )
 
 
+def _seed_notes(conn) -> None:
+    """Note events, one per visit-matching case."""
+
+    def note(text: str) -> str:
+        return json.dumps({"kind": "note", "text": text})
+
+    events = [
+        # p2: two notes on its canvassed w1 visit, out of sequence order
+        # in the table.
+        ("p2", "turf1", "w1", "Jer", "+1", 31, DAY1_NOON, note("Spanish")),
+        ("p2", "turf1", "w1", "Jer", "+1", 30, DAY1_NOON, note("Dog")),
+        # p4: matches its day-2 not_home on w2.
+        ("p4", "turf2", "w2", "Os", "+2", 32, DAY2_NOON, note("Buzzer broken")),
+        # p1: a visit with no result at all (wA) — a note on its own.
+        ("p1", "turf1", "wA", "Jer", "+1", 33, DAY1_NOON, note("Gated")),
+        # p3: on the canvassed visit a later clear erased.
+        ("p3", "turf1", "w1", "Jer", "+1", 34, DAY1_NOON, note("Friendly")),
+        # p8: pre-stamp, joins the day-1 walkless attempt by day.
+        ("p8", "turf1", None, "Jer", "+1", 35, DAY1_NOON, note("Come back")),
+        # p6 is outside the population; turf3 is camp2.
+        ("p6", "turf1", "w1", "Jer", "+1", 36, DAY1_NOON, note("Out of population")),
+        ("p2", "turf3", "w9", "Os", "+2", 37, DAY2_NOON, note("Other campaign")),
+    ]
+    conn.executemany(f"INSERT INTO {APP}.canvass_events VALUES ('note', ?, ?, ?, ?, ?, ?, ?, ?)", events)
+
+
 @pytest.fixture()
 def conn(operational_conn):
     _seed(operational_conn)
     _seed_attempt_extras(operational_conn)
     _seed_reports(operational_conn)
+    _seed_notes(operational_conn)
     return operational_conn
 
 
@@ -124,14 +152,47 @@ def test_people_rows_are_current_state(conn) -> None:
 
 def test_attempts_rows_pivot_their_own_snapshot(conn) -> None:
     result = _preview(conn, "attempts")
+    # Notes add a column, never rows.
     assert result["total"] == 8
     assert result["summary"]["people"] == 6
     assert result["summary"]["outcomes"] == {"canvassed": 4, "not_home": 4}
-    p7 = [r for r in _by_col(result) if r["external_id"] == "p7"]
+    rows = _by_col(result)
+    p7 = [r for r in rows if r["external_id"] == "p7"]
     assert {(r["outcome"], r["Support"], r["walk_id"]) for r in p7} == {
         ("not_home", None, "wA"),
         ("canvassed", "Yes", "wB"),
     }
+    # The "Notes" question can't shadow the notes column.
+    assert result["questionColumns"] == ["Support", "Issues", "Notes (question)"]
+    notes = {(r["external_id"], r["walk_id"], r["attempted_at"][:10]): r["notes"] for r in rows}
+    assert notes[("p2", "w1", "2026-08-23")] == "Dog; Spanish"
+    assert notes[("p4", "w2", "2026-08-24")] == "Buzzer broken"
+    assert notes[("p8", None, "2026-08-23")] == "Come back"
+    assert notes[("p8", None, "2026-08-24")] is None
+    assert notes[("p1", "w1", "2026-08-23")] is None
+    p2 = next(r for r in rows if r["external_id"] == "p2")
+    assert p2["Notes (question)"] == "Julian"
+
+
+def test_notes_rows_carry_their_visit_outcome(conn) -> None:
+    result = _preview(conn, "notes")
+    rows = _by_col(result)
+    assert result["total"] == 6
+    assert sorted((r["external_id"], r["note"], r["outcome"]) for r in rows) == [
+        ("p1", "Gated", None),
+        ("p2", "Dog", "canvassed"),
+        ("p2", "Spanish", "canvassed"),
+        ("p3", "Friendly", None),
+        ("p4", "Buzzer broken", "not_home"),
+        ("p8", "Come back", "not_home"),
+    ]
+    assert result["summary"] == {
+        "people": 5,
+        "outcomes": {"canvassed": 2, "not_home": 2, "none": 2},
+    }
+    assert result["days"] == ["2026-08-24", "2026-08-23"]
+    day1 = _preview(conn, "notes", day="2026-08-23")
+    assert day1["total"] == 5
 
 
 def test_responses_rows_are_per_canvassed_attempt(conn) -> None:
