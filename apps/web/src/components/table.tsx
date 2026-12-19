@@ -11,9 +11,14 @@ function Table({
     <div
       data-slot="table-container"
       // First and last cells sit flush with the edge, and the scroll edge would
-      // clip their focus rings: pad by the ring width, with matching negative
-      // margin and extra width so the table keeps its size and position.
-      className={cn("relative -m-0.5 w-[calc(100%+4px)] overflow-x-auto p-0.5", containerClassName)}
+      // clip their focus rings: pad the sides and bottom by the ring width,
+      // with matching negative margin and extra width so the table keeps its
+      // size and position. No top padding: sticky headers measure `top-0`
+      // from inside it, which would let rows show above the header.
+      className={cn(
+        "relative -mx-0.5 -mb-0.5 w-[calc(100%+4px)] overflow-x-auto px-0.5 pb-0.5",
+        containerClassName,
+      )}
     >
       <table
         data-slot="table"
