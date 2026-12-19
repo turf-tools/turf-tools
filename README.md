@@ -8,7 +8,9 @@ The project is in active development, but it's already being used in production 
 
 ## Contributing
 
-We're excited to build a community of folks using the platform, providing feedback, and contributing. If you're using or deploying Turf Tools and run into trouble, please open an [issue](https://github.com/turf-tools/turf-tools/issues). If you're interested in contributing, it's still best to start with an issue rather than a pull request, so we can first discuss the design of any potential changes and how they might fit in with ongoing work. Anything that touches the core data model and/or UX will involve a lot more discussion.
+We're excited to build a community of folks that are deploying the platform, providing feedback, and contributing to the codebase. If you're using or deploying Turf Tools and run into trouble, please open an [issue](https://github.com/turf-tools/turf-tools/issues). If you're interested in contributing, it's still best to start with an issue rather than a pull request, so we can first discuss the design of any potential changes and how they might fit in with ongoing work. We might also reach out to learn more about what you're doing, and help bring you into the project. Anything that touches the core data model and/or UX will involve a lot more discussion, but it'll be fun!
+
+Thanks to everyone who has contributed to the project thus far: [@freeman-lab](https://github.com/freeman-lab), [@ben-pr-p](https://github.com/@ben-pr-p), [@imle](https://github.com/imle), [@joolean](https://github.com/joolean), [@pjsier](https://github.com/pjsier), [@alexwade13](https://github.com/alexwade13).
 
 ## Deployment
 
@@ -98,8 +100,6 @@ The `dev:ios` command is required to build and connect to the native app for iOS
 Voter files or other sources of voter data are imported through the admin UI, in development as well as production. When importing a dataset you upload each file, or give an http(s) link to it or a local path on the machine running the data service (relative paths resolve from `apps/data`). Uploads go to the deployment's bucket, or to a temporary directory in development, and are removed once the import has read them. The import geocodes the file, builds its boundaries, and indexes it for search. A first import on a fresh machine also downloads TIGER and OSM reference data, which takes extra time depending on download speeds.
 
 ## Testing
-
-### Unit tests
 
 Run the unit tests with:
 
