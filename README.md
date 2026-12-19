@@ -101,8 +101,6 @@ Voter files or other sources of voter data are imported through the admin UI, in
 
 ## Testing
 
-### Unit tests
-
 Run the unit tests with:
 
 ```bash
