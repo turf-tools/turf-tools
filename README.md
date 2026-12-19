@@ -8,7 +8,9 @@ The project is in active development, but it's already being used in production 
 
 ## Contributing
 
-We're excited to build a community of folks using the platform, providing feedback, and contributing. If you're using or deploying Turf Tools and run into trouble, please open an [issue](https://github.com/turf-tools/turf-tools/issues). If you're interested in contributing, it's still best to start with an issue rather than a pull request, so we can first discuss the design of any potential changes and how they might fit in with ongoing work. Anything that touches the core data model and/or UX will involve a lot more discussion.
+We're excited to build a community of folks that are deploying the platform, providing feedback, and contributing to the codebase. If you're using or deploying Turf Tools and run into trouble, please open an [issue](https://github.com/turf-tools/turf-tools/issues). If you're interested in contributing, it's still best to start with an issue rather than a pull request, so we can first discuss the design of any potential changes and how they might fit in with ongoing work. We might also reach out to learn more about what you're doing, and help bring you into the project. Anything that touches the core data model and/or UX will involve a lot more discussion, but it'll be fun!
+
+Thanks to everyone who has contributed to the project thus far: [@freeman-lab](https://github.com/freeman-lab), [@ben-pr-p](https://github.com/@ben-pr-p), [@imle](https://github.com/imle), [@joolean](https://github.com/joolean), [@pjsier](https://github.com/pjsier), [@alexwade13](https://github.com/alexwade13).
 
 ## Deployment
 
