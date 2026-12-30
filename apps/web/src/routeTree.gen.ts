@@ -10,7 +10,6 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as LoginRouteImport } from './routes/login'
-import { Route as BadgesRouteImport } from './routes/badges'
 import { Route as OrgSlugRouteRouteImport } from './routes/$orgSlug/route'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as OrgSlugIndexRouteImport } from './routes/$orgSlug/index'
@@ -46,6 +45,7 @@ import { Route as ApiWebOrgSlugSegmentPointsRouteImport } from './routes/api/web
 import { Route as ApiWebOrgSlugSegmentExportRouteImport } from './routes/api/web.$orgSlug.segment-export'
 import { Route as ApiWebOrgSlugReportExportRouteImport } from './routes/api/web.$orgSlug.report-export'
 import { Route as ApiWebOrgSlugLiveRouteImport } from './routes/api/web.$orgSlug.live'
+import { Route as ApiWebOrgSlugGeocodeFailuresRouteImport } from './routes/api/web.$orgSlug.geocode-failures'
 import { Route as ApiWebOrgSlugCustomFieldInspectRouteImport } from './routes/api/web.$orgSlug.custom-field-inspect'
 import { Route as ApiWebOrgSlugCustomFieldAppendRouteImport } from './routes/api/web.$orgSlug.custom-field-append'
 import { Route as ApiNativeRpcSplatRouteImport } from './routes/api/native.rpc.$'
@@ -58,11 +58,6 @@ import { Route as ApiWebOrgSlugBoundariesKeyGroupGeojsonRouteImport } from './ro
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const BadgesRoute = BadgesRouteImport.update({
-  id: '/badges',
-  path: '/badges',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OrgSlugRouteRoute = OrgSlugRouteRouteImport.update({
@@ -245,6 +240,12 @@ const ApiWebOrgSlugLiveRoute = ApiWebOrgSlugLiveRouteImport.update({
   path: '/api/web/$orgSlug/live',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiWebOrgSlugGeocodeFailuresRoute =
+  ApiWebOrgSlugGeocodeFailuresRouteImport.update({
+    id: '/api/web/$orgSlug/geocode-failures',
+    path: '/api/web/$orgSlug/geocode-failures',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiWebOrgSlugCustomFieldInspectRoute =
   ApiWebOrgSlugCustomFieldInspectRouteImport.update({
     id: '/api/web/$orgSlug/custom-field-inspect',
@@ -295,7 +296,6 @@ const ApiWebOrgSlugBoundariesKeyGroupGeojsonRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/$orgSlug': typeof OrgSlugRouteRouteWithChildren
-  '/badges': typeof BadgesRoute
   '/login': typeof LoginRoute
   '/$orgSlug/campaigns': typeof OrgSlugCampaignsRouteRouteWithChildren
   '/$orgSlug/data': typeof OrgSlugDataRouteRouteWithChildren
@@ -327,6 +327,7 @@ export interface FileRoutesByFullPath {
   '/api/native/rpc/$': typeof ApiNativeRpcSplatRoute
   '/api/web/$orgSlug/custom-field-append': typeof ApiWebOrgSlugCustomFieldAppendRoute
   '/api/web/$orgSlug/custom-field-inspect': typeof ApiWebOrgSlugCustomFieldInspectRoute
+  '/api/web/$orgSlug/geocode-failures': typeof ApiWebOrgSlugGeocodeFailuresRoute
   '/api/web/$orgSlug/live': typeof ApiWebOrgSlugLiveRoute
   '/api/web/$orgSlug/report-export': typeof ApiWebOrgSlugReportExportRoute
   '/api/web/$orgSlug/segment-export': typeof ApiWebOrgSlugSegmentExportRoute
@@ -341,7 +342,6 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/badges': typeof BadgesRoute
   '/login': typeof LoginRoute
   '/$orgSlug/account': typeof OrgSlugAccountRoute
   '/$orgSlug/lookup': typeof OrgSlugLookupRoute
@@ -368,6 +368,7 @@ export interface FileRoutesByTo {
   '/api/native/rpc/$': typeof ApiNativeRpcSplatRoute
   '/api/web/$orgSlug/custom-field-append': typeof ApiWebOrgSlugCustomFieldAppendRoute
   '/api/web/$orgSlug/custom-field-inspect': typeof ApiWebOrgSlugCustomFieldInspectRoute
+  '/api/web/$orgSlug/geocode-failures': typeof ApiWebOrgSlugGeocodeFailuresRoute
   '/api/web/$orgSlug/live': typeof ApiWebOrgSlugLiveRoute
   '/api/web/$orgSlug/report-export': typeof ApiWebOrgSlugReportExportRoute
   '/api/web/$orgSlug/segment-export': typeof ApiWebOrgSlugSegmentExportRoute
@@ -384,7 +385,6 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/$orgSlug': typeof OrgSlugRouteRouteWithChildren
-  '/badges': typeof BadgesRoute
   '/login': typeof LoginRoute
   '/$orgSlug/campaigns': typeof OrgSlugCampaignsRouteRouteWithChildren
   '/$orgSlug/data': typeof OrgSlugDataRouteRouteWithChildren
@@ -416,6 +416,7 @@ export interface FileRoutesById {
   '/api/native/rpc/$': typeof ApiNativeRpcSplatRoute
   '/api/web/$orgSlug/custom-field-append': typeof ApiWebOrgSlugCustomFieldAppendRoute
   '/api/web/$orgSlug/custom-field-inspect': typeof ApiWebOrgSlugCustomFieldInspectRoute
+  '/api/web/$orgSlug/geocode-failures': typeof ApiWebOrgSlugGeocodeFailuresRoute
   '/api/web/$orgSlug/live': typeof ApiWebOrgSlugLiveRoute
   '/api/web/$orgSlug/report-export': typeof ApiWebOrgSlugReportExportRoute
   '/api/web/$orgSlug/segment-export': typeof ApiWebOrgSlugSegmentExportRoute
@@ -433,7 +434,6 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/$orgSlug'
-    | '/badges'
     | '/login'
     | '/$orgSlug/campaigns'
     | '/$orgSlug/data'
@@ -465,6 +465,7 @@ export interface FileRouteTypes {
     | '/api/native/rpc/$'
     | '/api/web/$orgSlug/custom-field-append'
     | '/api/web/$orgSlug/custom-field-inspect'
+    | '/api/web/$orgSlug/geocode-failures'
     | '/api/web/$orgSlug/live'
     | '/api/web/$orgSlug/report-export'
     | '/api/web/$orgSlug/segment-export'
@@ -479,7 +480,6 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/badges'
     | '/login'
     | '/$orgSlug/account'
     | '/$orgSlug/lookup'
@@ -506,6 +506,7 @@ export interface FileRouteTypes {
     | '/api/native/rpc/$'
     | '/api/web/$orgSlug/custom-field-append'
     | '/api/web/$orgSlug/custom-field-inspect'
+    | '/api/web/$orgSlug/geocode-failures'
     | '/api/web/$orgSlug/live'
     | '/api/web/$orgSlug/report-export'
     | '/api/web/$orgSlug/segment-export'
@@ -521,7 +522,6 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/$orgSlug'
-    | '/badges'
     | '/login'
     | '/$orgSlug/campaigns'
     | '/$orgSlug/data'
@@ -553,6 +553,7 @@ export interface FileRouteTypes {
     | '/api/native/rpc/$'
     | '/api/web/$orgSlug/custom-field-append'
     | '/api/web/$orgSlug/custom-field-inspect'
+    | '/api/web/$orgSlug/geocode-failures'
     | '/api/web/$orgSlug/live'
     | '/api/web/$orgSlug/report-export'
     | '/api/web/$orgSlug/segment-export'
@@ -569,13 +570,13 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   OrgSlugRouteRoute: typeof OrgSlugRouteRouteWithChildren
-  BadgesRoute: typeof BadgesRoute
   LoginRoute: typeof LoginRoute
   TCodeRoute: typeof TCodeRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiNativeRpcSplatRoute: typeof ApiNativeRpcSplatRoute
   ApiWebOrgSlugCustomFieldAppendRoute: typeof ApiWebOrgSlugCustomFieldAppendRoute
   ApiWebOrgSlugCustomFieldInspectRoute: typeof ApiWebOrgSlugCustomFieldInspectRoute
+  ApiWebOrgSlugGeocodeFailuresRoute: typeof ApiWebOrgSlugGeocodeFailuresRoute
   ApiWebOrgSlugLiveRoute: typeof ApiWebOrgSlugLiveRoute
   ApiWebOrgSlugReportExportRoute: typeof ApiWebOrgSlugReportExportRoute
   ApiWebOrgSlugSegmentExportRoute: typeof ApiWebOrgSlugSegmentExportRoute
@@ -593,13 +594,6 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/badges': {
-      id: '/badges'
-      path: '/badges'
-      fullPath: '/badges'
-      preLoaderRoute: typeof BadgesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/$orgSlug': {
@@ -847,6 +841,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiWebOrgSlugLiveRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/web/$orgSlug/geocode-failures': {
+      id: '/api/web/$orgSlug/geocode-failures'
+      path: '/api/web/$orgSlug/geocode-failures'
+      fullPath: '/api/web/$orgSlug/geocode-failures'
+      preLoaderRoute: typeof ApiWebOrgSlugGeocodeFailuresRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/web/$orgSlug/custom-field-inspect': {
       id: '/api/web/$orgSlug/custom-field-inspect'
       path: '/api/web/$orgSlug/custom-field-inspect'
@@ -1024,13 +1025,13 @@ const OrgSlugRouteRouteWithChildren = OrgSlugRouteRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   OrgSlugRouteRoute: OrgSlugRouteRouteWithChildren,
-  BadgesRoute: BadgesRoute,
   LoginRoute: LoginRoute,
   TCodeRoute: TCodeRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiNativeRpcSplatRoute: ApiNativeRpcSplatRoute,
   ApiWebOrgSlugCustomFieldAppendRoute: ApiWebOrgSlugCustomFieldAppendRoute,
   ApiWebOrgSlugCustomFieldInspectRoute: ApiWebOrgSlugCustomFieldInspectRoute,
+  ApiWebOrgSlugGeocodeFailuresRoute: ApiWebOrgSlugGeocodeFailuresRoute,
   ApiWebOrgSlugLiveRoute: ApiWebOrgSlugLiveRoute,
   ApiWebOrgSlugReportExportRoute: ApiWebOrgSlugReportExportRoute,
   ApiWebOrgSlugSegmentExportRoute: ApiWebOrgSlugSegmentExportRoute,

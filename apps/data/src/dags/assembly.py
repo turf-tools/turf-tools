@@ -19,12 +19,16 @@ consumers query.
   canonical address, coords, and TIGER match metadata.
 - `geocoding_summary` reports match-rate diagnostics broken down by
   `position_source`.
+- `geocode_failures` is not a DAG node: the import job classifies
+  unmatched persons after the version is `ready` (so wrong-ZIP joins
+  never hold up geocoding / boundaries / search).
 """
 
 import time
 
 import duckdb
 from src.addressing import (
+    GENERIC_STREET_TOKENS,
     canonical_key_sql,
     housenumber_display_sql,
     housenumber_letter_sql,
@@ -40,8 +44,11 @@ from src.dsl.elections import (
     compute_election_registry,
     mask_select_exprs,
 )
-from src.models import TableRef
+from src.geo_tables import scoped
+from src.models import GeoExtent, TableRef
 from src.tables import PERSON_CATALOG, ensure_schema, table_fqn
+
+_GENERIC_SQL = "[" + ", ".join(f"'{t}'" for t in GENERIC_STREET_TOKENS) + "]"
 
 
 def _current_version(conn: duckdb.DuckDBPyConnection) -> int:
@@ -473,6 +480,126 @@ def geocoding_summary(
             matched                                                         AS blockface_matches
         FROM counts
     """)
+
+    version = _current_version(conn)
+    return TableRef(
+        catalog=PERSON_CATALOG,
+        schema=schema,
+        table=table_suffix,
+        version=version,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Post-import: categorized unmatched persons (retained for download)
+# ---------------------------------------------------------------------------
+
+
+def geocode_failures(
+    persons_geocoded: TableRef,
+    persons_validated: TableRef,
+    persons_decomposed: TableRef,
+    blockface_final: TableRef,
+    schema: str,
+    conn: duckdb.DuckDBPyConnection,
+    geo_extent: GeoExtent | None = None,
+) -> TableRef:
+    """One row per person in `persons_validated` with no `persons_geocoded` row.
+
+    Reasons (first match wins):
+    - ``unparseable_house`` — no `persons_decomposed` row (house number
+      didn't parse)
+    - ``wrong_zip`` — street+house match TIGER under a different ZIP in
+      the import's states (same range/parity/prefix/token rules as
+      matching, minus ZIP equality); ``suggested_zip5`` is the mode of
+      those other ZIPs
+    - ``no_match`` — everything else (street miss, out-of-range, …)
+
+    Called by the import job after `finalize_version`, not from the
+    geocode Hamilton DAG — the wrong-ZIP join is independent of matching
+    and must not delay a `ready` version. Always overwrites.
+    """
+    table_suffix = "geocode_failures"
+    ensure_schema(conn, schema)
+    fqn = table_fqn(schema, table_suffix)
+    blockface_fqn = scoped(blockface_final.fqn, geo_extent)
+
+    print("Classifying geocode failures…")
+    t0 = time.time()
+    conn.execute(f"DROP TABLE IF EXISTS {fqn}")
+    conn.execute(f"""
+        CREATE OR REPLACE TEMP TABLE _gf_unmatched AS
+        SELECT
+            v.external_id,
+            v.first_name,
+            v.last_name,
+            v.address_line_1,
+            v.city,
+            v.state,
+            v.zip5,
+            d.house_number,
+            coalesce(d.house_num_prefix, '') AS house_num_prefix,
+            d.street_name_tokens,
+            d.number_type,
+            list_filter(
+                coalesce(d.street_name_tokens, []::VARCHAR[]),
+                t -> NOT list_contains({_GENERIC_SQL}, t)
+            ) AS distinctive_tokens
+        FROM {persons_validated.fqn} v
+        LEFT JOIN {persons_geocoded.fqn} g ON g.external_id = v.external_id
+        LEFT JOIN {persons_decomposed.fqn} d ON d.external_id = v.external_id
+        WHERE g.external_id IS NULL
+    """)
+    # Other-ZIP TIGER hits for decomposed unmatched persons. Distinctive-
+    # token gate mirrors matching.persons_candidates (all-generic streets
+    # skip it; otherwise ≥1 shared distinctive token + ≥2 total overlap).
+    conn.execute(f"""
+        CREATE OR REPLACE TEMP TABLE _gf_wrong_zip AS
+        SELECT
+            u.external_id,
+            mode(bf.zip_code) AS suggested_zip5
+        FROM _gf_unmatched u
+        JOIN {blockface_fqn} bf
+          ON (bf.number_type = u.number_type OR bf.number_type = 'mixed')
+         AND coalesce(bf.house_num_prefix, '') = u.house_num_prefix
+         AND (
+               (u.house_number BETWEEN bf.from_house_num AND bf.to_house_num)
+            OR (u.house_number BETWEEN bf.to_house_num AND bf.from_house_num)
+         )
+         AND bf.zip_code IS DISTINCT FROM u.zip5
+         AND len(list_intersect(bf.street_tokens_match, u.street_name_tokens)) >= 2
+         AND (
+               len(u.distinctive_tokens) = 0
+            OR len(list_intersect(
+                 list_filter(bf.street_tokens_match, t -> NOT list_contains({_GENERIC_SQL}, t)),
+                 u.distinctive_tokens
+               )) >= 1
+         )
+        WHERE u.house_number IS NOT NULL
+        GROUP BY u.external_id
+    """)
+    conn.execute(f"""
+        CREATE TABLE {fqn} AS
+        SELECT
+            u.external_id,
+            u.first_name,
+            u.last_name,
+            u.address_line_1,
+            u.city,
+            u.state,
+            u.zip5,
+            CASE
+                WHEN u.house_number IS NULL THEN 'unparseable_house'
+                WHEN w.external_id IS NOT NULL THEN 'wrong_zip'
+                ELSE 'no_match'
+            END AS reason,
+            w.suggested_zip5
+        FROM _gf_unmatched u
+        LEFT JOIN _gf_wrong_zip w ON w.external_id = u.external_id
+        ORDER BY reason, u.zip5, u.external_id
+    """)
+    n = conn.execute(f"SELECT count(*) FROM {fqn}").fetchone()[0]
+    print(f"  {n:,} unmatched persons classified in {time.time() - t0:.1f}s")
 
     version = _current_version(conn)
     return TableRef(

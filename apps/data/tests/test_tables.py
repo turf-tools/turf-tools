@@ -80,7 +80,7 @@ def test_table_fqn_escapes_embedded_quotes() -> None:
 def test_retained_tables_keeps_queryable_key_group_and_record_tables() -> None:
     keep = retained_tables(FL_MANIFEST)
     assert keep >= QUERYABLE_TABLES
-    assert {"fl_zips", "fl_precincts", "elections", "geocoding_summary"} <= keep
+    assert {"fl_zips", "fl_precincts", "elections", "geocoding_summary", "geocode_failures"} <= keep
     assert "persons_raw" not in keep
     assert "persons_scored" not in keep
 

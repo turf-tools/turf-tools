@@ -67,10 +67,11 @@ export const list = pub.input(z.object({}).optional()).handler(async ({ context 
     .where(eq(datasetOrganizations.organizationId, context.organizationId))
     .orderBy(asc(datasets.name), desc(datasetVersions.versionNumber));
 
-  // `rowCount` now lives in the derived-metadata blob (see DerivedMetadata).
+  // `rowCount` / `geocoding` live in the derived-metadata blob (see DerivedMetadata).
   return rows.map(({ derivedMetadata, ...r }) => ({
     ...r,
     rowCount: derivedMetadata?.rowCount ?? null,
+    geocoding: derivedMetadata?.geocoding ?? null,
     isActive: r.versionId === activeDatasetVersionId,
     isArchived: r.archivedAt != null,
   }));
