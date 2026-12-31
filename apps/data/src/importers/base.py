@@ -159,6 +159,10 @@ class SourceSpec(_CamelModel):
     formats: tuple[str, ...]
     required: bool = True
     on_update: OnUpdate = "replace"
+    # Filename under the importer's `sample_data/` that `GET
+    # /importers/{name}/sources/{key}/example` serves as a downloadable
+    # template. None when the source has no example.
+    example: str | None = None
     # The raw table the source fills, which a `keep` or `add` source carries
     # from version to version.
     table: str | None = Field(default=None, exclude=True)
@@ -199,6 +203,10 @@ class ImporterSpec(_CamelModel):
     label: str
     sources: list[SourceSpec]
     filters: list[ImportFilterOption]
+    # Normalized Person column names this importer maps 1:1 from the source.
+    # When non-empty, the import form offers unmatched source columns as custom
+    # fields (label + type), the same shape as Append.
+    person_columns: list[str] = Field(default_factory=list)
 
 
 class InvalidImportFilterError(ValueError):
@@ -312,6 +320,7 @@ def importer_spec(importer: type[Importer]) -> ImporterSpec:
     fields = [fd for section in importer().manifest().fields for fd in section]
     position = {fd.identifier: i for i, fd in enumerate(fields)}
     labels = {fd.identifier: fd.label for fd in fields}
+    person_columns = list(getattr(importer, "PERSON_COLUMNS", ()) or ())
     return ImporterSpec(
         name=importer.name,
         label=importer.LABEL,
@@ -320,6 +329,7 @@ def importer_spec(importer: type[Importer]) -> ImporterSpec:
             ImportFilterOption(column=f.column, label=labels[f.field])
             for f in sorted(importer.FILTERS, key=lambda f: position[f.field])
         ],
+        person_columns=person_columns,
     )
 
 

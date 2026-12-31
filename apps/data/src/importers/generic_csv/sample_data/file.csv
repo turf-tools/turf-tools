@@ -1,0 +1,6 @@
+external_id,external_id_type,first_name,last_name,middle_name,name_suffix,address_line_1,address_line_2,half_code,city,state,zip5,zip4,county_fips
+G001,custom,Avery,Nguyen,J,,100 MAIN ST,APT 2,,ATLANTA,GA,30303,1234,13121
+G002,custom,Blake,Ortiz,,JR,200 PEACHTREE ST,,,ATLANTA,GA,30308,,13121
+G003,custom,Casey,Patel,,,15 OCEAN AVE,,1/2,MIAMI,FL,33139,0001,12086
+G004,custom,Drew,Quinn,A,,88 BROADWAY,FL 4,,NEW YORK,NY,10004,,36061
+G005,custom,Ellis,Rivera,,,9 MARKET ST,,,MIAMI,FL,33130,2222,12086

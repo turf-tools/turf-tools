@@ -55,6 +55,7 @@ const georgia: ImporterSpec = {
       formats: [".csv", ".parquet"],
       required: true,
       onUpdate: "keep",
+      example: null,
     },
     {
       key: "history",
@@ -62,6 +63,7 @@ const georgia: ImporterSpec = {
       formats: [".csv", ".zip"],
       required: false,
       onUpdate: "add",
+      example: null,
     },
   ],
 };

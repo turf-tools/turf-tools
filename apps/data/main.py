@@ -33,6 +33,7 @@ from src.custom_fields import (
     append_custom_fields,
     custom_fields_fqn,
     custom_fields_table_for,
+    list_upload_columns,
     load_upload_table,
     person_custom_fields,
     query_context,
@@ -52,7 +53,7 @@ from src.duckdb import (
     s3_secret_expires,
 )
 from src.import_job import fail_interrupted_versions, import_dataset_version
-from src.importers.registry import importer_specs
+from src.importers.registry import importer_specs, source_example_path
 from src.job_runner import JobManager
 from src.publish_turfs import PublishTurfsRequest, publish_turfs
 from src.quickwit import build_person_query, persons_index_id
@@ -283,6 +284,15 @@ async def importers():
     return [spec.model_dump(by_alias=True) for spec in importer_specs()]
 
 
+@app.get("/importers/{importer_name}/sources/{source_key}/example")
+async def importer_source_example(importer_name: str, source_key: str):
+    """Downloadable template for a source that declares `example` on its spec."""
+    path = source_example_path(importer_name, source_key)
+    if path is None:
+        raise HTTPException(status_code=404, detail="No example file for that source.")
+    return FileResponse(path, filename=path.name, media_type="text/csv")
+
+
 @app.get("/key-groups/{key_group}/geojson")
 async def key_group_geojson(key_group: str, org_slug: str):
     """Serve all polygons for a key group as a GeoJSON FeatureCollection.
@@ -357,6 +367,28 @@ async def custom_fields_inspect(request: Request):
         try:
             try:
                 columns = await asyncio.to_thread(load_upload_table, conn, tmp.name)
+            except Exception as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+        finally:
+            conn.close()
+    return {"columns": columns}
+
+
+@app.post("/tabular-inspect")
+async def tabular_inspect(request: Request):
+    """List every column in a tabular upload (CSV head or parquet). Used by
+    the generic-CSV import form to offer unmatched columns as custom fields.
+    Unlike `/custom-fields/inspect`, any column count is fine."""
+    data = await request.body()
+    if not data:
+        raise HTTPException(status_code=400, detail="Empty upload.")
+    with tempfile.NamedTemporaryFile(suffix=".upload") as tmp:
+        tmp.write(data)
+        tmp.flush()
+        conn = get_connection(settings)
+        try:
+            try:
+                columns = await asyncio.to_thread(list_upload_columns, conn, tmp.name)
             except Exception as exc:
                 raise HTTPException(status_code=400, detail=str(exc)) from exc
         finally:

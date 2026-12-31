@@ -3,9 +3,10 @@ field names into a raw table.
 
 Columns are matched to the layout by `raw_column_name`, so case and spacing
 don't matter. Values get the same trim and blank-to-NULL as a raw decode;
-layout fields the source leaves out load as NULL, and columns outside the layout
-are ignored. A parquet that stores a zero-padded code as a number gets its zeros
-back.
+layout fields the source leaves out load as NULL. Columns outside the layout
+are ignored unless `keep_extras` is set, in which case each unmatched column
+is kept under its `raw_column_name`. A parquet that stores a zero-padded code
+as a number gets its zeros back.
 """
 
 from __future__ import annotations
@@ -67,17 +68,19 @@ def load_tabular_to_table(
     conn: duckdb.DuckDBPyConnection,
     layout: Layout,
     where: str = "",
+    keep_extras: bool = False,
 ) -> None:
     """Read a CSV-with-header (UTF-8 or Latin-1) or parquet into `table_fqn` as
-    the layout's columns, then `where` over them."""
+    the layout's columns, then `where` over them. With `keep_extras`, unmatched
+    source columns are kept under their normalized names."""
     if fmt == "parquet":
-        _load(f"read_parquet({sql_str(source)})", table_fqn, conn, layout, where)
+        _load(f"read_parquet({sql_str(source)})", table_fqn, conn, layout, where, keep_extras)
         return
     # A state's own export may be Latin-1; a re-saved CSV may be either.
     for encoding in ("utf-8", "latin-1"):
         reader = f"read_csv({sql_str(source)}, header=true, all_varchar=true, encoding={sql_str(encoding)})"
         try:
-            _load(reader, table_fqn, conn, layout, where)
+            _load(reader, table_fqn, conn, layout, where, keep_extras)
             return
         except duckdb.InvalidInputException as exc:
             if encoding != "utf-8" or "not utf-8 encoded" not in str(exc):
@@ -101,7 +104,14 @@ def _text_sql(column: str, source_column: str, source_type: str, layout: Layout)
     return f"lpad({text}, {width}, '0')" if width else text
 
 
-def _load(reader: str, table_fqn: str, conn: duckdb.DuckDBPyConnection, layout: Layout, where: str) -> None:
+def _load(
+    reader: str,
+    table_fqn: str,
+    conn: duckdb.DuckDBPyConnection,
+    layout: Layout,
+    where: str,
+    keep_extras: bool = False,
+) -> None:
     described = conn.execute(f"DESCRIBE SELECT * FROM {reader}").fetchall()
     source_columns = [row[0] for row in described]
     source_types = {row[0]: row[1] for row in described}
@@ -129,12 +139,23 @@ def _load(reader: str, table_fqn: str, conn: duckdb.DuckDBPyConnection, layout: 
         )
 
     trim_set = sql_str(TRIM_CHARS)
-    projections = ",\n    ".join(
+    projections = [
         f"NULLIF(trim({_text_sql(column, source_by_column[column], source_types[source_by_column[column]], layout)}, "
         f"{trim_set}), '') AS {column}"
         if column in source_by_column
         else f"CAST(NULL AS VARCHAR) AS {column}"
         for column in columns
-    )
-    select = f"SELECT\n    {projections}\nFROM {reader}"
+    ]
+    if keep_extras:
+        # Unmatched headers stay as custom-field sources; first header wins when
+        # two normalize to the same name (DuckDB already uniquifies case twins).
+        seen_extras: set[str] = set()
+        for source_column in source_columns:
+            raw = raw_column_name(source_column)
+            if not raw or raw in layout_columns or raw in seen_extras:
+                continue
+            seen_extras.add(raw)
+            text = _text_sql(raw, source_column, source_types[source_column], layout)
+            projections.append(f"NULLIF(trim({text}, {trim_set}), '') AS {quote_ident(raw)}")
+    select = f"SELECT\n    {',\n    '.join(projections)}\nFROM {reader}"
     conn.execute(f"CREATE OR REPLACE TABLE {table_fqn} AS SELECT * FROM ({select}) {where}")

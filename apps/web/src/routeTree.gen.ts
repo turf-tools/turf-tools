@@ -10,7 +10,6 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as LoginRouteImport } from './routes/login'
-import { Route as BadgesRouteImport } from './routes/badges'
 import { Route as OrgSlugRouteRouteImport } from './routes/$orgSlug/route'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as OrgSlugIndexRouteImport } from './routes/$orgSlug/index'
@@ -42,10 +41,12 @@ import { Route as OrgSlugScriptsScriptIdRouteImport } from './routes/$orgSlug/sc
 import { Route as OrgSlugDataDatasetIdRouteImport } from './routes/$orgSlug/data/$datasetId'
 import { Route as OrgSlugCampaignsCampaignIdIndexRouteImport } from './routes/$orgSlug/campaigns/$campaignId/index'
 import { Route as AuthEmailEmailCodeRouteImport } from './routes/auth.email.$email.$code'
+import { Route as ApiWebOrgSlugTabularInspectRouteImport } from './routes/api/web.$orgSlug.tabular-inspect'
 import { Route as ApiWebOrgSlugSegmentPointsRouteImport } from './routes/api/web.$orgSlug.segment-points'
 import { Route as ApiWebOrgSlugSegmentExportRouteImport } from './routes/api/web.$orgSlug.segment-export'
 import { Route as ApiWebOrgSlugReportExportRouteImport } from './routes/api/web.$orgSlug.report-export'
 import { Route as ApiWebOrgSlugLiveRouteImport } from './routes/api/web.$orgSlug.live'
+import { Route as ApiWebOrgSlugImporterExampleRouteImport } from './routes/api/web.$orgSlug.importer-example'
 import { Route as ApiWebOrgSlugCustomFieldInspectRouteImport } from './routes/api/web.$orgSlug.custom-field-inspect'
 import { Route as ApiWebOrgSlugCustomFieldAppendRouteImport } from './routes/api/web.$orgSlug.custom-field-append'
 import { Route as ApiNativeRpcSplatRouteImport } from './routes/api/native.rpc.$'
@@ -58,11 +59,6 @@ import { Route as ApiWebOrgSlugBoundariesKeyGroupGeojsonRouteImport } from './ro
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const BadgesRoute = BadgesRouteImport.update({
-  id: '/badges',
-  path: '/badges',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OrgSlugRouteRoute = OrgSlugRouteRouteImport.update({
@@ -222,6 +218,12 @@ const AuthEmailEmailCodeRoute = AuthEmailEmailCodeRouteImport.update({
   path: '/auth/email/$email/$code',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiWebOrgSlugTabularInspectRoute =
+  ApiWebOrgSlugTabularInspectRouteImport.update({
+    id: '/api/web/$orgSlug/tabular-inspect',
+    path: '/api/web/$orgSlug/tabular-inspect',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiWebOrgSlugSegmentPointsRoute =
   ApiWebOrgSlugSegmentPointsRouteImport.update({
     id: '/api/web/$orgSlug/segment-points',
@@ -245,6 +247,12 @@ const ApiWebOrgSlugLiveRoute = ApiWebOrgSlugLiveRouteImport.update({
   path: '/api/web/$orgSlug/live',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiWebOrgSlugImporterExampleRoute =
+  ApiWebOrgSlugImporterExampleRouteImport.update({
+    id: '/api/web/$orgSlug/importer-example',
+    path: '/api/web/$orgSlug/importer-example',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiWebOrgSlugCustomFieldInspectRoute =
   ApiWebOrgSlugCustomFieldInspectRouteImport.update({
     id: '/api/web/$orgSlug/custom-field-inspect',
@@ -295,7 +303,6 @@ const ApiWebOrgSlugBoundariesKeyGroupGeojsonRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/$orgSlug': typeof OrgSlugRouteRouteWithChildren
-  '/badges': typeof BadgesRoute
   '/login': typeof LoginRoute
   '/$orgSlug/campaigns': typeof OrgSlugCampaignsRouteRouteWithChildren
   '/$orgSlug/data': typeof OrgSlugDataRouteRouteWithChildren
@@ -327,10 +334,12 @@ export interface FileRoutesByFullPath {
   '/api/native/rpc/$': typeof ApiNativeRpcSplatRoute
   '/api/web/$orgSlug/custom-field-append': typeof ApiWebOrgSlugCustomFieldAppendRoute
   '/api/web/$orgSlug/custom-field-inspect': typeof ApiWebOrgSlugCustomFieldInspectRoute
+  '/api/web/$orgSlug/importer-example': typeof ApiWebOrgSlugImporterExampleRoute
   '/api/web/$orgSlug/live': typeof ApiWebOrgSlugLiveRoute
   '/api/web/$orgSlug/report-export': typeof ApiWebOrgSlugReportExportRoute
   '/api/web/$orgSlug/segment-export': typeof ApiWebOrgSlugSegmentExportRoute
   '/api/web/$orgSlug/segment-points': typeof ApiWebOrgSlugSegmentPointsRoute
+  '/api/web/$orgSlug/tabular-inspect': typeof ApiWebOrgSlugTabularInspectRoute
   '/auth/email/$email/$code': typeof AuthEmailEmailCodeRoute
   '/$orgSlug/campaigns/$campaignId/': typeof OrgSlugCampaignsCampaignIdIndexRoute
   '/$orgSlug/campaigns/$campaignId/cut/$zoneId': typeof OrgSlugCampaignsCampaignIdCutZoneIdRoute
@@ -341,7 +350,6 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/badges': typeof BadgesRoute
   '/login': typeof LoginRoute
   '/$orgSlug/account': typeof OrgSlugAccountRoute
   '/$orgSlug/lookup': typeof OrgSlugLookupRoute
@@ -368,10 +376,12 @@ export interface FileRoutesByTo {
   '/api/native/rpc/$': typeof ApiNativeRpcSplatRoute
   '/api/web/$orgSlug/custom-field-append': typeof ApiWebOrgSlugCustomFieldAppendRoute
   '/api/web/$orgSlug/custom-field-inspect': typeof ApiWebOrgSlugCustomFieldInspectRoute
+  '/api/web/$orgSlug/importer-example': typeof ApiWebOrgSlugImporterExampleRoute
   '/api/web/$orgSlug/live': typeof ApiWebOrgSlugLiveRoute
   '/api/web/$orgSlug/report-export': typeof ApiWebOrgSlugReportExportRoute
   '/api/web/$orgSlug/segment-export': typeof ApiWebOrgSlugSegmentExportRoute
   '/api/web/$orgSlug/segment-points': typeof ApiWebOrgSlugSegmentPointsRoute
+  '/api/web/$orgSlug/tabular-inspect': typeof ApiWebOrgSlugTabularInspectRoute
   '/auth/email/$email/$code': typeof AuthEmailEmailCodeRoute
   '/$orgSlug/campaigns/$campaignId': typeof OrgSlugCampaignsCampaignIdIndexRoute
   '/$orgSlug/campaigns/$campaignId/cut/$zoneId': typeof OrgSlugCampaignsCampaignIdCutZoneIdRoute
@@ -384,7 +394,6 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/$orgSlug': typeof OrgSlugRouteRouteWithChildren
-  '/badges': typeof BadgesRoute
   '/login': typeof LoginRoute
   '/$orgSlug/campaigns': typeof OrgSlugCampaignsRouteRouteWithChildren
   '/$orgSlug/data': typeof OrgSlugDataRouteRouteWithChildren
@@ -416,10 +425,12 @@ export interface FileRoutesById {
   '/api/native/rpc/$': typeof ApiNativeRpcSplatRoute
   '/api/web/$orgSlug/custom-field-append': typeof ApiWebOrgSlugCustomFieldAppendRoute
   '/api/web/$orgSlug/custom-field-inspect': typeof ApiWebOrgSlugCustomFieldInspectRoute
+  '/api/web/$orgSlug/importer-example': typeof ApiWebOrgSlugImporterExampleRoute
   '/api/web/$orgSlug/live': typeof ApiWebOrgSlugLiveRoute
   '/api/web/$orgSlug/report-export': typeof ApiWebOrgSlugReportExportRoute
   '/api/web/$orgSlug/segment-export': typeof ApiWebOrgSlugSegmentExportRoute
   '/api/web/$orgSlug/segment-points': typeof ApiWebOrgSlugSegmentPointsRoute
+  '/api/web/$orgSlug/tabular-inspect': typeof ApiWebOrgSlugTabularInspectRoute
   '/auth/email/$email/$code': typeof AuthEmailEmailCodeRoute
   '/$orgSlug/campaigns/$campaignId/': typeof OrgSlugCampaignsCampaignIdIndexRoute
   '/$orgSlug/campaigns/$campaignId/cut/$zoneId': typeof OrgSlugCampaignsCampaignIdCutZoneIdRoute
@@ -433,7 +444,6 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/$orgSlug'
-    | '/badges'
     | '/login'
     | '/$orgSlug/campaigns'
     | '/$orgSlug/data'
@@ -465,10 +475,12 @@ export interface FileRouteTypes {
     | '/api/native/rpc/$'
     | '/api/web/$orgSlug/custom-field-append'
     | '/api/web/$orgSlug/custom-field-inspect'
+    | '/api/web/$orgSlug/importer-example'
     | '/api/web/$orgSlug/live'
     | '/api/web/$orgSlug/report-export'
     | '/api/web/$orgSlug/segment-export'
     | '/api/web/$orgSlug/segment-points'
+    | '/api/web/$orgSlug/tabular-inspect'
     | '/auth/email/$email/$code'
     | '/$orgSlug/campaigns/$campaignId/'
     | '/$orgSlug/campaigns/$campaignId/cut/$zoneId'
@@ -479,7 +491,6 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/badges'
     | '/login'
     | '/$orgSlug/account'
     | '/$orgSlug/lookup'
@@ -506,10 +517,12 @@ export interface FileRouteTypes {
     | '/api/native/rpc/$'
     | '/api/web/$orgSlug/custom-field-append'
     | '/api/web/$orgSlug/custom-field-inspect'
+    | '/api/web/$orgSlug/importer-example'
     | '/api/web/$orgSlug/live'
     | '/api/web/$orgSlug/report-export'
     | '/api/web/$orgSlug/segment-export'
     | '/api/web/$orgSlug/segment-points'
+    | '/api/web/$orgSlug/tabular-inspect'
     | '/auth/email/$email/$code'
     | '/$orgSlug/campaigns/$campaignId'
     | '/$orgSlug/campaigns/$campaignId/cut/$zoneId'
@@ -521,7 +534,6 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/$orgSlug'
-    | '/badges'
     | '/login'
     | '/$orgSlug/campaigns'
     | '/$orgSlug/data'
@@ -553,10 +565,12 @@ export interface FileRouteTypes {
     | '/api/native/rpc/$'
     | '/api/web/$orgSlug/custom-field-append'
     | '/api/web/$orgSlug/custom-field-inspect'
+    | '/api/web/$orgSlug/importer-example'
     | '/api/web/$orgSlug/live'
     | '/api/web/$orgSlug/report-export'
     | '/api/web/$orgSlug/segment-export'
     | '/api/web/$orgSlug/segment-points'
+    | '/api/web/$orgSlug/tabular-inspect'
     | '/auth/email/$email/$code'
     | '/$orgSlug/campaigns/$campaignId/'
     | '/$orgSlug/campaigns/$campaignId/cut/$zoneId'
@@ -569,17 +583,18 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   OrgSlugRouteRoute: typeof OrgSlugRouteRouteWithChildren
-  BadgesRoute: typeof BadgesRoute
   LoginRoute: typeof LoginRoute
   TCodeRoute: typeof TCodeRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiNativeRpcSplatRoute: typeof ApiNativeRpcSplatRoute
   ApiWebOrgSlugCustomFieldAppendRoute: typeof ApiWebOrgSlugCustomFieldAppendRoute
   ApiWebOrgSlugCustomFieldInspectRoute: typeof ApiWebOrgSlugCustomFieldInspectRoute
+  ApiWebOrgSlugImporterExampleRoute: typeof ApiWebOrgSlugImporterExampleRoute
   ApiWebOrgSlugLiveRoute: typeof ApiWebOrgSlugLiveRoute
   ApiWebOrgSlugReportExportRoute: typeof ApiWebOrgSlugReportExportRoute
   ApiWebOrgSlugSegmentExportRoute: typeof ApiWebOrgSlugSegmentExportRoute
   ApiWebOrgSlugSegmentPointsRoute: typeof ApiWebOrgSlugSegmentPointsRoute
+  ApiWebOrgSlugTabularInspectRoute: typeof ApiWebOrgSlugTabularInspectRoute
   AuthEmailEmailCodeRoute: typeof AuthEmailEmailCodeRoute
   ApiWebOrgSlugRpcSplatRoute: typeof ApiWebOrgSlugRpcSplatRoute
   ApiWebOrgSlugUploadsSplatRoute: typeof ApiWebOrgSlugUploadsSplatRoute
@@ -593,13 +608,6 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/badges': {
-      id: '/badges'
-      path: '/badges'
-      fullPath: '/badges'
-      preLoaderRoute: typeof BadgesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/$orgSlug': {
@@ -819,6 +827,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthEmailEmailCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/web/$orgSlug/tabular-inspect': {
+      id: '/api/web/$orgSlug/tabular-inspect'
+      path: '/api/web/$orgSlug/tabular-inspect'
+      fullPath: '/api/web/$orgSlug/tabular-inspect'
+      preLoaderRoute: typeof ApiWebOrgSlugTabularInspectRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/web/$orgSlug/segment-points': {
       id: '/api/web/$orgSlug/segment-points'
       path: '/api/web/$orgSlug/segment-points'
@@ -845,6 +860,13 @@ declare module '@tanstack/react-router' {
       path: '/api/web/$orgSlug/live'
       fullPath: '/api/web/$orgSlug/live'
       preLoaderRoute: typeof ApiWebOrgSlugLiveRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/web/$orgSlug/importer-example': {
+      id: '/api/web/$orgSlug/importer-example'
+      path: '/api/web/$orgSlug/importer-example'
+      fullPath: '/api/web/$orgSlug/importer-example'
+      preLoaderRoute: typeof ApiWebOrgSlugImporterExampleRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/web/$orgSlug/custom-field-inspect': {
@@ -1024,17 +1046,18 @@ const OrgSlugRouteRouteWithChildren = OrgSlugRouteRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   OrgSlugRouteRoute: OrgSlugRouteRouteWithChildren,
-  BadgesRoute: BadgesRoute,
   LoginRoute: LoginRoute,
   TCodeRoute: TCodeRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiNativeRpcSplatRoute: ApiNativeRpcSplatRoute,
   ApiWebOrgSlugCustomFieldAppendRoute: ApiWebOrgSlugCustomFieldAppendRoute,
   ApiWebOrgSlugCustomFieldInspectRoute: ApiWebOrgSlugCustomFieldInspectRoute,
+  ApiWebOrgSlugImporterExampleRoute: ApiWebOrgSlugImporterExampleRoute,
   ApiWebOrgSlugLiveRoute: ApiWebOrgSlugLiveRoute,
   ApiWebOrgSlugReportExportRoute: ApiWebOrgSlugReportExportRoute,
   ApiWebOrgSlugSegmentExportRoute: ApiWebOrgSlugSegmentExportRoute,
   ApiWebOrgSlugSegmentPointsRoute: ApiWebOrgSlugSegmentPointsRoute,
+  ApiWebOrgSlugTabularInspectRoute: ApiWebOrgSlugTabularInspectRoute,
   AuthEmailEmailCodeRoute: AuthEmailEmailCodeRoute,
   ApiWebOrgSlugRpcSplatRoute: ApiWebOrgSlugRpcSplatRoute,
   ApiWebOrgSlugUploadsSplatRoute: ApiWebOrgSlugUploadsSplatRoute,

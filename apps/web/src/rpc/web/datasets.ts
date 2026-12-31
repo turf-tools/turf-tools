@@ -22,6 +22,13 @@ const importFilterSchema = z.object({
   values: z.array(z.string().min(1)).min(1),
 });
 
+// Unmatched source column → custom field (generic CSV import form).
+const customColumnSchema = z.object({
+  sourceColumn: z.string().min(1),
+  label: z.string().min(1),
+  fieldType: z.enum(["enum", "enum_multi", "number", "date", "text", "text_multi"]),
+});
+
 // Machine identity from the display name — becomes the DuckLake schema prefix
 // (`<slug>_v<n>`). Lowercase alphanumeric + underscores.
 function slugify(name: string): string {
@@ -311,6 +318,7 @@ export const create = mut
       importer: z.string().min(1),
       sources: z.record(z.string(), z.string()),
       importFilter: importFilterSchema.nullish(),
+      customColumns: z.array(customColumnSchema).nullish(),
     }),
   )
   .handler(async ({ context, input }) => {
@@ -318,6 +326,7 @@ export const create = mut
     if (!base)
       throw new ORPCError("BAD_REQUEST", { message: "Name must contain letters or numbers." });
     const importFilter = input.importFilter ?? null;
+    const customColumns = input.customColumns?.length ? input.customColumns : null;
     const importer = findImporter(await getImporters(), input.importer);
     const sources = checkImportInputs(importer, input.sources, importFilter, false);
     await checkUploads(importer!, sources, context.organizationId);
@@ -384,6 +393,15 @@ export const create = mut
           sources,
           organization_id: context.organizationId,
           filter: importFilter,
+          ...(customColumns
+            ? {
+                custom_columns: customColumns.map((c) => ({
+                  source_column: c.sourceColumn,
+                  label: c.label,
+                  field_type: c.fieldType,
+                })),
+              }
+            : {}),
         },
       });
       return { datasetId: ds!.datasetId };
@@ -396,8 +414,15 @@ export const create = mut
 // running on its current active version until the new one is Ready and
 // explicitly made active. Blocks a second concurrent import on the same dataset.
 export const update = mut
-  .input(z.object({ datasetId: z.string().uuid(), sources: z.record(z.string(), z.string()) }))
+  .input(
+    z.object({
+      datasetId: z.string().uuid(),
+      sources: z.record(z.string(), z.string()),
+      customColumns: z.array(customColumnSchema).nullish(),
+    }),
+  )
   .handler(async ({ context, input }) => {
+    const customColumns = input.customColumns?.length ? input.customColumns : null;
     return context.db.transaction(async (tx) => {
       // Must be a dataset the org is granted.
       const [grant] = await tx
@@ -506,6 +531,15 @@ export const update = mut
           // The dataset's fixed slice — every version imports the same one.
           filter: grant.importFilter,
           base_version_number: base,
+          ...(customColumns
+            ? {
+                custom_columns: customColumns.map((c) => ({
+                  source_column: c.sourceColumn,
+                  label: c.label,
+                  field_type: c.fieldType,
+                })),
+              }
+            : {}),
         },
       });
       return { versionId: version!.datasetVersionId };
